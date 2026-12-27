@@ -80,7 +80,7 @@ const ROOMS = {
       door: { pos: B(8.92, 3.30, 1.62), target: B(8.75, 0.0, 1.15), fov: 72 },
       vanity: { pos: B(9.30, 2.45, 1.62), target: B(7.89, 2.45, 1.35), fov: 70 },
       shower: { pos: B(9.75, 0.40, 1.62), target: B(7.89, 0.75, 1.45), fov: 72 },
-      washer: { pos: B(8.30, 1.65, 1.55), target: B(9.987, 1.85, 1.05), fov: 72 },
+      washer: { pos: B(8.20, 3.35, 1.6), target: B(9.987, 2.75, 0.95), fov: 72 },
     },
   },
 };

@@ -3,7 +3,7 @@
 # Same coordinates as build.py: X = east, Y = north, Z = up, metres; origin = inside SW corner of the extension.
 # Finishes match the owner's existing bathroom: white horizontal wall tiles to the ceiling, grey finger mosaic
 # on the shower wall, grey stone floor and tops, timber vanity, brushed brass fittings, arched brass mirror.
-# Washer + dryer are stacked in a built-in tower; a deep laundry tub sits where the plan's washer was.
+# Laundry wall (east), shower to door: toilet (visible cistern), 1,000 bench with a deep laundry tub, washer + dryer tower.
 # Shower: towel rail with two towels and a quarter-round mosaic step at the end away from the shower head.
 #
 #   blender -b --factory-startup -noaudio --python blender/build_laundry.py -- out=.../scene.glb [bake=1]
@@ -36,8 +36,9 @@ WIN = (X0 + 0.05, X0 + 1.22, 1.00, 2.10)   # EW-11, existing 1170 x 1100 window 
 DOOR = (8.50, 9.32, 2.10)  # door from the hall (kept closed)
 SHOWER_Y = 1.00            # shower glass line (1,000 deep shower across the full width)
 VAN = (1.995, 2.895)       # vanity along the west wall: 900 long, centred on the basin (shortened to give the WC room)
-STACK = (1.04, 1.72)       # washer + dryer tower (where the plan's dryer is)
-BENCH = (1.72, Y1)         # laundry tub + cupboards, overheads above
+# east (laundry) wall, from the shower to the door: toilet, a 1,000 bench with the laundry tub, then the tower by the door
+BENCH = (1.94, 2.94)       # laundry tub (north end, next to the tower) + drawers
+STACK = (2.94, Y1)         # washer + dryer tower, beside the door
 
 # ----------------------------------------------------------------- materials (base colours only matter for bounce light;
 # the viewer rebuilds every M_ material by name with real textures)
@@ -262,7 +263,7 @@ LM_ = (LA + LB) / 2
 for nm, a in (('stl', (LA, LA + ST, 0.008, LZ)), ('str', (LB - ST, LB, 0.008, LZ)), ('rt', (LA, LB, LZ - RT, LZ)),
               ('rm', (LA, LB, 0.95, 0.95 + MR)), ('rb', (LA, LB, 0.008, 0.008 + BR)), ('mu', (LM_ - MU / 2, LM_ + MU / 2, 0.008, LZ))):
     box(f'W_N_door_{nm}', a[0], a[1], LY0 - 0.012, LY0, a[2], a[3], 'M_Trim', 'LM_L_FIT', skip=('py',))
-KX = LA + 0.065                                      # knob on the west (latch) side, hinges on the east as drawn
+KX = LB - 0.065                                      # knob on the east (latch) side: hinged on the west so it swings clear of the tower
 box('W_N_knob_plate', KX - 0.025, KX + 0.025, LY0 - 0.018, LY0 - 0.012, 0.86, 1.08, 'M_BlackMetal', 'NOLM')
 ycyl('W_N_knob_stem', Y1 - 0.03, LY0 - 0.018, KX, 0.99, 0.008, 'M_BlackMetal', seg=12)
 bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.028)
@@ -327,16 +328,17 @@ mesh_from_bm('L_step_body', quarter(0, SH, SR, False), 'M_Mosaic', 'LM_L_FIT',
              uv=lambda co: (SR * math.atan2(co.y, co.x - X1), co.z))   # mosaic wraps round the curve
 mesh_from_bm('L_step_top', quarter(SH, SH + 0.03, SR + 0.012, True), 'M_GreyStone', 'LM_L_FIT')
 
-# ----------------------------------------------------------------- toilet: back-to-wall pan, in-wall cistern, brass flush plate
+# ----------------------------------------------------------------- toilet: on the east (laundry) wall, where the tower used to be
 # back-to-wall suite with its ceramic cistern on show (not concealed in the wall), rounded in plan, brass push button;
-# centred in the 1,000 between the shower glass and the vanity
-TY = (SHOWER_Y + VAN[0]) / 2
-def rounded(x0, x1, y0, y1, rb, rf, n=8):
-    """Plan outline (x, y): wall side at x0 with corner radius rb, room side at x1 with corner radius rf."""
+# centred in the 940 between the shower glass and the laundry bench, facing the open west wall
+TY = (SHOWER_Y + BENCH[0]) / 2
+def rounded(xw, depth, y0, y1, rb, rf, n=8):
+    """Plan outline (x, y) of a part standing against the east wall at xw and reaching depth into the room (west):
+    corner radius rb on the wall side, rf on the room side."""
     pts = []
-    for (cx, cy, r, a0) in ((x1 - rf, y0 + rf, rf, -math.pi / 2), (x1 - rf, y1 - rf, rf, 0.0),
-                            (x0 + rb, y1 - rb, rb, math.pi / 2), (x0 + rb, y0 + rb, rb, math.pi)):
-        pts += [(cx + r * math.cos(a0 + math.pi / 2 * i / n), cy + r * math.sin(a0 + math.pi / 2 * i / n)) for i in range(n + 1)]
+    for (cu, cy, r, a0) in ((depth - rf, y0 + rf, rf, -math.pi / 2), (depth - rf, y1 - rf, rf, 0.0),
+                            (rb, y1 - rb, rb, math.pi / 2), (rb, y0 + rb, rb, math.pi)):
+        pts += [(xw - (cu + r * math.cos(a0 + math.pi / 2 * i / n)), cy + r * math.sin(a0 + math.pi / 2 * i / n)) for i in range(n + 1)]
     return pts
 def slab(name, pts, z0, z1, m, bevel, group='NOLM'):
     bm = bmesh.new()
@@ -345,22 +347,22 @@ def slab(name, pts, z0, z1, m, bevel, group='NOLM'):
     for i in range(len(pts)): bm.faces.new([lo[i], lo[(i + 1) % len(pts)], hi[(i + 1) % len(pts)], hi[i]])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return add_bevel(mesh_from_bm(name, bm, m, group, smooth=True), bevel, 3)
-slab('L_wc_pan', rounded(X0, X0 + 0.66, TY - 0.185, TY + 0.185, 0.04, 0.17), 0.0, 0.40, 'M_Ceramic', 0.03)
-slab('L_wc_seat', rounded(X0 + 0.19, X0 + 0.665, TY - 0.18, TY + 0.18, 0.03, 0.165), 0.40, 0.425, 'M_Ceramic', 0.008)
-slab('L_wc_lid', rounded(X0 + 0.20, X0 + 0.66, TY - 0.175, TY + 0.175, 0.03, 0.16), 0.425, 0.45, 'M_Ceramic', 0.01)
-slab('L_wc_cistern', rounded(X0, X0 + 0.18, TY - 0.18, TY + 0.18, 0.03, 0.045), 0.40, 0.80, 'M_Ceramic', 0.02)
-cyl('L_wc_button', X0 + 0.09, TY, 0.80, 0.806, 0.032, 'M_Brass', seg=32)
-cyl('L_wc_button2', X0 + 0.09, TY, 0.806, 0.809, 0.015, 'M_Brass', seg=24)
-# toilet roll holder between the pan and the vanity
-RHY = (TY + 0.185 + VAN[0]) / 2 + 0.04
-xcyl('L_roll_post', X0, X0 + 0.06, RHY, 0.72, 0.008, 'M_Brass', seg=12)
-ycyl('L_roll_bar', RHY - 0.08, RHY, X0 + 0.06, 0.72, 0.007, 'M_Brass', seg=12)
-xcyl('L_roll_plate', X0, X0 + 0.006, RHY, 0.72, 0.025, 'M_Brass', seg=20)
+slab('L_wc_pan', rounded(X1, 0.66, TY - 0.185, TY + 0.185, 0.04, 0.17), 0.0, 0.40, 'M_Ceramic', 0.03)
+slab('L_wc_seat', rounded(X1 - 0.19, 0.475, TY - 0.18, TY + 0.18, 0.03, 0.165), 0.40, 0.425, 'M_Ceramic', 0.008)
+slab('L_wc_lid', rounded(X1 - 0.20, 0.46, TY - 0.175, TY + 0.175, 0.03, 0.16), 0.425, 0.45, 'M_Ceramic', 0.01)
+slab('L_wc_cistern', rounded(X1, 0.18, TY - 0.18, TY + 0.18, 0.03, 0.045), 0.40, 0.80, 'M_Ceramic', 0.02)
+cyl('L_wc_button', X1 - 0.09, TY, 0.80, 0.806, 0.032, 'M_Brass', seg=32)
+cyl('L_wc_button2', X1 - 0.09, TY, 0.806, 0.809, 0.015, 'M_Brass', seg=24)
+# toilet roll holder on the east wall between the pan and the bench
+RHY = (TY + 0.185 + BENCH[0]) / 2
+xcyl('L_roll_post', X1 - 0.06, X1, RHY, 0.72, 0.008, 'M_Brass', seg=12)
+ycyl('L_roll_bar', RHY - 0.08, RHY, X1 - 0.06, 0.72, 0.007, 'M_Brass', seg=12)
+xcyl('L_roll_plate', X1 - 0.006, X1, RHY, 0.72, 0.025, 'M_Brass', seg=20)
 
 # ----------------------------------------------------------------- vanity: floating timber drawers, grey stone top,
 # undermount basin, brass wall spout + mixer, arched brass mirror
-VA, VB = VAN; VD = 0.55; VZ = 0.90; VC = (VA + VB) / 2
-BX0, BX1, BY0, BY1 = X0 + 0.11, X0 + 0.45, VC - 0.24, VC + 0.24      # basin cut-out
+VA, VB = VAN; VD = 0.50; VZ = 0.90; VC = (VA + VB) / 2         # 500 deep (slimmed for the walkway)
+BX0, BX1, BY0, BY1 = X0 + 0.09, X0 + 0.43, VC - 0.24, VC + 0.24      # basin cut-out (same 480 x 340 basin)
 for nm, a in (('back', (X0, BX0, VA, VB)), ('front', (BX1, X0 + VD, VA, VB)), ('s', (BX0, BX1, VA, BY0)), ('n', (BX0, BX1, BY1, VB))):
     box(f'L_van_top_{nm}', a[0], a[1], a[2], a[3], VZ - 0.04, VZ, 'M_GreyStone', 'LM_L_FIT', skip=('nz',))
 box('L_van_apron', X0 + VD - 0.02, X0 + VD, VA, VB, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')
@@ -421,10 +423,11 @@ for (yy) in (AY0 + 0.04, AY1 - 0.04):
 
 # bench run: deep stainless laundry tub (where the plan's washer was), drawers and cupboards, grey stone top
 QA, QB = BENCH
-box('L_bench_carc', EXF + FT, X1, QA, QB, KICK, CARC, 'M_CabShadow', 'NOLM', skip=('px', 'py', 'pz'))
-box('L_bench_kick', EXF + 0.06, X1, QA, QB, 0, KICK, 'M_Kick', 'NOLM', skip=('px', 'nz', 'py'))
-TUB = (QA, QA + 0.62)
-cols = [(TUB[0], TUB[1], 'pair'), (TUB[1], TUB[1] + 0.62, [0.28, 0.36, 0.36]), (TUB[1] + 0.62, QB, [1.0])]
+box('L_bench_end', EXF, X1, QA, QA + FT, 0, CARC, 'M_Cab', 'LM_L_FIT', skip=('px',))     # finished end beside the toilet
+box('L_bench_carc', EXF + FT, X1, QA + FT, QB, KICK, CARC, 'M_CabShadow', 'NOLM', skip=('px', 'py', 'pz'))
+box('L_bench_kick', EXF + 0.06, X1, QA + FT, QB, 0, KICK, 'M_Kick', 'NOLM', skip=('px', 'nz', 'py'))
+TUB = (QB - 0.62, QB)                                   # tub next to the washer / dryer
+cols = [(QA + FT, TUB[0], [0.28, 0.36, 0.36]), (TUB[0], TUB[1], 'pair')]
 for k, (a, b, rows) in enumerate(cols):
     if rows == 'pair':
         fronts_x(f'L_bench{k}a', a, (a + b) / 2, EXF + FT, -1, KICK, CARC, [1.0], 'M_Cab', handle=None)
