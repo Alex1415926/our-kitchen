@@ -1,0 +1,23 @@
+# denoised float lightmaps (npy from denoise.py) -> sRGB-encoded 8-bit WebP + meta.json scale factors
+import numpy as np, json, sys, os
+from PIL import Image
+O='/home/user/reno3d/viewer/src/assets/lm'; os.makedirs(O, exist_ok=True)
+meta=json.load(open(f'{O}/meta.json')) if os.path.exists(f'{O}/meta.json') else {}
+# white balance from the walls/ceiling (like a camera's daylight WB), applied to every group
+sh = np.load('/home/user/reno3d/out/lm_LM_SHELL.npy')[0]
+m = sh.reshape(-1, 3); m = m[m.max(axis=1) > 1e-4].mean(axis=0)
+wb = (m.mean() / m) ** 0.8
+print('white balance', m, wb)
+for g in sys.argv[1:]:
+    den, raw = np.load(f'/home/user/reno3d/out/lm_{g}.npy')
+    a = np.maximum(den, 0) * wb[None, None, :]
+    mx = a.max(axis=2); v = mx[mx > 1e-5]
+    s = float(np.percentile(v, 99.8)) * 1.05
+    x = np.clip(a / s, 0, 1)
+    x = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.power(x, 1 / 2.4) - 0.055)
+    im = Image.fromarray((x * 255 + 0.5).astype(np.uint8))
+    im.save(f'{O}/{g}.webp', 'WEBP', quality=90, method=6)
+    meta[g] = s
+    print(g, 'scale', s, 'size', os.path.getsize(f'{O}/{g}.webp'))
+hr=json.load(open('/home/user/reno3d/out/hdri_rot.json')); meta['hdri_u']=hr['u']; meta['wb']=wb.tolist(); meta.setdefault('exposure', 2.6)
+json.dump(meta, open(f'{O}/meta.json','w'), indent=1)

@@ -1,0 +1,85 @@
+# Handoff: our-kitchen 3D model
+
+You are picking up a project built in an earlier Claude Code session. Read this file fully before doing anything.
+
+## What this is
+An interactive, browser-based 3D model of the owner's planned rear extension: an open-plan kitchen, dining and family room. The owner shares it with his wife, who views it on a Windows laptop and sometimes on her phone. It is served by GitHub Pages from **`index.html` at the repository root**. That file is a single, self-contained build of about 10 MB.
+
+**Standing instruction from the owner:** he wants to iterate a lot. When a change is finished and tested, **commit it and push it straight to `main`** so the GitHub Pages site updates; he has explicitly authorised this. If a push to `main` is refused (branch protection or permissions), push a branch, open a pull request, and tell him to tap **Merge** in the GitHub app. Always tell him when the site will reflect the change (Pages takes 1–3 minutes, and a browser refresh may be needed).
+
+## First run in a new session (do this now)
+1. The zip is already unpacked into the repo root (that's how you're reading this). Delete `reno3d-source.zip` from the repo.
+2. `bash source/tools/setup.sh`
+   - This links `source/` to `/home/user/reno3d`; every script uses that path.
+   - It also installs npm deps.
+   - Add `--full` only when you need to rebuild or re-bake the 3D scene. That downloads Blender 4.5 LTS and the CC0 textures and models, which takes about 5 minutes.
+3. Check that the viewer rebuilds: `cd source/viewer && npx vite build`. The output should be `dist/index.html`, about 9.8 MB. Then run `bash source/tools/publish_site.sh`.
+4. Commit everything (the `.gitignore` excludes downloads, Blender, `node_modules` and bake outputs) and push to `main`.
+5. Tell the owner the site URL: `https://<github-username>.github.io/<repo-name>/`. Check Settings → Pages is set to *Deploy from a branch, main, / (root)*. If it isn't, ask him to set it; that's a one-time, 30-second job.
+
+## Repository layout
+```
+index.html                 <- the live site (built output; GitHub Pages serves this)
+HANDOFF.md, README.md, .gitignore, .nojekyll
+source/
+  blender/build.py         <- builds the whole scene from the DA plan dimensions, bakes lightmaps (Cycles), exports GLB
+  viewer/                  <- three.js viewer (Vite). src/main.js, src/dims.js (measurement labels), src/ui.css, index.html
+    src/assets/scene.glb   <- optimised scene (output of the bake pipeline)
+    src/assets/lm/*.webp   <- baked lightmaps + meta.json (scales, white balance)
+    src/assets/tex/*.webp  <- textures
+  tools/                   <- pipeline scripts (setup, finalize, denoise, encode, optimise, split-thin, screenshot tests)
+  spec/crop_room.png       <- crop of the floor plan (A-05) used to trace dimensions (1 px = 6.35 mm)
+  out/hdri_rot.json        <- sun direction of the garden HDRI (used by build.py and encode_lm.py)
+  USER_GUIDE.md            <- the owner-facing how-to
+```
+
+## Two kinds of change
+**A. Viewer-only (minutes, no re-bake).** Covers UI, menu, viewpoints, measurement labels, exposure, material colours/roughness and text.
+- Edit `source/viewer/src/*`.
+- Run `npx vite build`, then `publish_site.sh`.
+- Test (see below), then commit and push.
+
+**B. Anything that moves or adds geometry (about 45–50 minutes, mostly unattended).** Covers walls, kitchen, furniture, people and props.
+1. `bash source/tools/setup.sh --full` (once per session).
+2. Edit `source/blender/build.py`.
+3. Run a quick geometry check without baking:
+   `tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build.py -- out=/home/user/reno3d/out/test.glb furn=1`
+   The scripts `tools/preview3.py` and `tools/preview.py` render quick Cycles previews.
+4. Run the full bake in the background (about 44 minutes on 4 CPUs). Tell the owner it's running.
+   `nohup bash -c "tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build.py -- out=/home/user/reno3d/out/final/scene.glb bake=1 furn=1" > out/bake.log 2>&1 &`
+5. Run `bash tools/finalize.sh /home/user/reno3d/out/final`. This denoises (OIDN), encodes the lightmaps, splits thin faces, optimises the GLB and builds the viewer.
+6. Run `publish_site.sh`, test, then commit and push.
+
+## Hard-won rules (don't relearn these)
+- **Bake every lightmap group in a single run, then export from that same run.** UV packing is not reliably deterministic between runs. Never pair lightmaps from one run with a GLB from another. `tools/uvcmp.mjs` can check this.
+- **Thin faces** (cornices, reveals, panel edges) bake as streaks. `tools/splitthin.mjs` moves triangles under 13 cm to `<material>__thin` primitives, and the viewer lights those from the reflection probe instead. Keep this step in `finalize.sh`.
+- **Lightmaps use no mipmaps** in the viewer (`generateMipmaps=false`). Mipmaps bleed neighbouring islands into thin faces.
+- **Box-projected reflections** only apply inside the room box. Exterior objects use the garden environment.
+- **Glass** is additive reflection only (cheap on integrated GPUs).
+- **Exposure:** eye level 4.3, dollhouse 3.4, deck 2.3 (`main.js`).
+- **Coordinates:** in Blender, X = east, Y = north, Z = up, origin at the inside SW corner (deck wall × south wall). The viewer converts with `B(x,y,z) = (x, z, -y)`.
+- **Key sizes:**
+  - Room: 8.15 × 9.02 m, ceiling 3.0 m.
+  - Island: X 3.63–6.13, Y 1.50–2.50.
+  - Bench depth: 620 mm everywhere.
+  - Cabinet height: 2.4 m.
+  - L-sofa: X 1.78–4.78. Side sofa back: X 6.23, leaving a 0.9 m walkway to the stair dwarf wall at X 7.13.
+  - Table: 2.3 × 0.95 m.
+- **Finishes are fixed:** soft grey cabinets with a Carrara benchtop. The owner removed the colour picker; `palettes.js` is kept only for those defaults.
+- **Keep the file under about 20 MB.** The owner may also email it.
+- **Don't add names, the street address or the DA plan PDF to the repo.** It is public.
+- The CC0 sources are ambientCG and Poly Haven. Don't add assets with restrictive licences.
+
+## Testing (do this before every push)
+Headless Chromium plus Playwright is in the image. Run scripts with `NODE_PATH=$(npm root -g) node <script>` from `source/tools`:
+- `shoot.js <html> <outdir> dollhouse enter sink stool dining sofa deck`: screenshots of every view.
+- `uitest.js <html>`: menu, minimise and sofa view. It must print `errors []`.
+- `dimtest.js <html>`: the measurement overlay.
+- `mobile2.js <html>`: iPhone 13 emulation; checks pinch zoom and tap-to-walk.
+- `shotcam.js`: a custom camera view, useful for close-ups.
+
+`interact.js` is obsolete; it targets the removed finishes panel. Look at the screenshots before you push.
+
+## Owner preferences
+- He likes progress updates during long jobs, and a short summary of what changed when you're done.
+- He reviews on a laptop and an iPhone, and may send notes in batches.

@@ -1,0 +1,11 @@
+source/tools/blender-*/
+source/tools/blender.tar.xz
+**/node_modules/
+source/assets/
+source/out/*
+!source/out/hdri_rot.json
+source/viewer/dist/
+source/viewer/dist-web/
+*.npy
+*.exr
+reno3d-source.zip

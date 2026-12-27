@@ -1,0 +1,40 @@
+# Our new kitchen & family room: interactive 3D model
+
+**To open:** double-click `our-new-kitchen.html`. It opens in Chrome or Edge and works offline. Everything is inside that one file (about 19 MB).
+
+## How to use it
+- **Dollhouse view:** drag to spin the room, and scroll to zoom. The walls nearest you hide themselves.
+- **Numbered spots:** click 1–6 on the floor or in the left-hand menu to stand somewhere at eye height:
+  1. Walking in
+  2. At the sink
+  3. Island stool
+  4. Dining table
+  5. On the sofa
+  6. From the deck
+- **At eye height:** drag to look around, scroll to zoom, and double-click the floor to walk there.
+- **Save picture** (left-hand menu): downloads a PNG of the current view.
+- **Minimise:** the "–" at the top of the menu tucks it away.
+- **Measurements** (left-hand menu, or press M): about 40 key dimensions, including room size, openings, ceiling, island, bench depths and heights, walkways, sink, cooktop, fridge space, table, sofa and rug. Labels that would overlap hide automatically; rotate or zoom in to see more. At eye height it shows the ones near you.
+- **Keyboard:** keys 0–6 jump between views.
+- **If it feels slow:** untick "High quality" (bottom of the menu).
+
+## What it's based on
+- **Layout:** the DA drawings (Romeocad, A-05 proposed ground floor plan, plus the sections and elevations).
+  - Room about 8.1 m × 9.0 m with a 3.0 m ceiling.
+  - Windows, doors, island, dining and family layout as drawn.
+- **Kitchen:** a concept design inside the plan's footprint, in the style of the current kitchen.
+  - Flat-panel doors and brushed-brass handles.
+  - Soft grey cabinets with a Carrara marble benchtop.
+  - All cabinetry stops at 2.4 m, and benches are 620 mm deep throughout.
+  - A 2.5 m × 1.0 m island with four backless timber stools.
+  - Vertical white tile splashback.
+  - 40 mm benchtop that runs down both ends of the island.
+  - Double sink (main bowl plus a smaller prep bowl).
+  - Freestanding 900 mm silver double-door fridge.
+  - Recessed downlights only.
+- **Dining:** our timber table extended to 2.3 m, with eight Queen Anne-style chairs (one at each end, three each side).
+- **Family:** a 3 m four-seat L-shaped sofa facing the TV (the L return at the back-door end), a second sofa by the stairs with a 0.9 m walkway behind it, and a large rug. Three simple figures sit on the sofa for scale: a 1.8 m man, a 1.7 m woman and a 0.75 m baby.
+- **Floor:** honey-toned boards, colour-matched to the photos of the existing floor.
+- **Lighting:** daylight simulated in Blender (Cycles) and stored in the model, so it stays smooth on an ordinary laptop. The sun is deliberately kept out of the room for now.
+
+Furniture, styling and the garden are generic, so treat finishes as indicative only. Textures and models are CC0, from ambientCG and Poly Haven.
