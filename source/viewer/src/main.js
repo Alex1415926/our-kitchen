@@ -191,6 +191,7 @@ function materialFor(name, lmgroup, lmTex, lmScale, exterior) {
   COPIES[key] = m;
   return m;
 }
+const PROBE_LIT = new Set(['M_Carpet']);   // lightmapped groups, but lit by the reflection probe instead
 const copiesOf = (name) => Object.values(COPIES).filter((m) => m.userData.base === name);
 
 // ------------------------------------------------------------------ lightmaps
@@ -255,7 +256,8 @@ gltfLoader.load(sceneUrl, (gltf) => {
       // "__thin" primitives: surfaces too narrow for a clean lightmap -> lit by the reflection probe instead
       const thin = !!(mname && mname.endsWith('__thin'));
       if (thin) mname = mname.slice(0, -6);
-      const lmTex = !thin && LMTEX[lmgroup] && o.geometry.attributes.uv1 ? LMTEX[lmgroup] : null;
+      // the stair carpet's lightmap islands are too small to bake cleanly (they streak): light it from the probe
+      const lmTex = !thin && !PROBE_LIT.has(mname) && LMTEX[lmgroup] && o.geometry.attributes.uv1 ? LMTEX[lmgroup] : null;
       const m = materialFor(mname, lmgroup, lmTex, lmMeta[lmgroup] || 1, exterior);
       if (m) o.material = m;
       else {   // Poly Haven props keep their own PBR materials
