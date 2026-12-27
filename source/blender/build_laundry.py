@@ -35,7 +35,7 @@ DEPTH = 0.60               # east cabinets
 WIN = (X0 + 0.05, X0 + 1.22, 1.00, 2.10)   # EW-11, existing 1170 x 1100 window (in the shower), frosted
 DOOR = (8.50, 9.32, 2.10)  # door from the hall (kept closed)
 SHOWER_Y = 1.00            # shower glass line (1,000 deep shower across the full width)
-VAN = (1.81, 3.08)         # vanity along the west wall
+VAN = (1.995, 2.895)       # vanity along the west wall: 900 long, centred on the basin (shortened to give the WC room)
 STACK = (1.04, 1.72)       # washer + dryer tower (where the plan's dryer is)
 BENCH = (1.72, Y1)         # laundry tub + cupboards, overheads above
 
@@ -328,17 +328,34 @@ mesh_from_bm('L_step_body', quarter(0, SH, SR, False), 'M_Mosaic', 'LM_L_FIT',
 mesh_from_bm('L_step_top', quarter(SH, SH + 0.03, SR + 0.012, True), 'M_GreyStone', 'LM_L_FIT')
 
 # ----------------------------------------------------------------- toilet: back-to-wall pan, in-wall cistern, brass flush plate
-TY = 1.43
-add_bevel(box('L_wc_pan', X0, X0 + 0.55, TY - 0.18, TY + 0.18, 0.0, 0.37, 'M_Ceramic', 'NOLM'), 0.07, 4)
-add_bevel(box('L_wc_seat', X0 + 0.04, X0 + 0.555, TY - 0.185, TY + 0.185, 0.37, 0.395, 'M_Ceramic', 'NOLM'), 0.012, 2)
-add_bevel(box('L_wc_lid', X0 + 0.05, X0 + 0.55, TY - 0.18, TY + 0.18, 0.395, 0.42, 'M_Ceramic', 'NOLM'), 0.015, 3)
-box('L_wc_plate', X0, X0 + 0.008, TY - 0.12, TY + 0.12, 0.98, 1.13, 'M_Brass', 'NOLM')
-for k, dy in enumerate((-0.05, 0.05)):
-    xcyl(f'L_wc_btn{k}', X0 + 0.008, X0 + 0.012, TY + dy, 1.055, 0.035, 'M_Brass', seg=24)
+# back-to-wall suite with its ceramic cistern on show (not concealed in the wall), rounded in plan, brass push button;
+# centred in the 1,000 between the shower glass and the vanity
+TY = (SHOWER_Y + VAN[0]) / 2
+def rounded(x0, x1, y0, y1, rb, rf, n=8):
+    """Plan outline (x, y): wall side at x0 with corner radius rb, room side at x1 with corner radius rf."""
+    pts = []
+    for (cx, cy, r, a0) in ((x1 - rf, y0 + rf, rf, -math.pi / 2), (x1 - rf, y1 - rf, rf, 0.0),
+                            (x0 + rb, y1 - rb, rb, math.pi / 2), (x0 + rb, y0 + rb, rb, math.pi)):
+        pts += [(cx + r * math.cos(a0 + math.pi / 2 * i / n), cy + r * math.sin(a0 + math.pi / 2 * i / n)) for i in range(n + 1)]
+    return pts
+def slab(name, pts, z0, z1, m, bevel, group='NOLM'):
+    bm = bmesh.new()
+    lo = [bm.verts.new((x, y, z0)) for x, y in pts]; hi = [bm.verts.new((x, y, z1)) for x, y in pts]
+    bm.faces.new(list(reversed(lo))); bm.faces.new(hi)
+    for i in range(len(pts)): bm.faces.new([lo[i], lo[(i + 1) % len(pts)], hi[(i + 1) % len(pts)], hi[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return add_bevel(mesh_from_bm(name, bm, m, group, smooth=True), bevel, 3)
+slab('L_wc_pan', rounded(X0, X0 + 0.66, TY - 0.185, TY + 0.185, 0.04, 0.17), 0.0, 0.40, 'M_Ceramic', 0.03)
+slab('L_wc_seat', rounded(X0 + 0.19, X0 + 0.665, TY - 0.18, TY + 0.18, 0.03, 0.165), 0.40, 0.425, 'M_Ceramic', 0.008)
+slab('L_wc_lid', rounded(X0 + 0.20, X0 + 0.66, TY - 0.175, TY + 0.175, 0.03, 0.16), 0.425, 0.45, 'M_Ceramic', 0.01)
+slab('L_wc_cistern', rounded(X0, X0 + 0.18, TY - 0.18, TY + 0.18, 0.03, 0.045), 0.40, 0.80, 'M_Ceramic', 0.02)
+cyl('L_wc_button', X0 + 0.09, TY, 0.80, 0.806, 0.032, 'M_Brass', seg=32)
+cyl('L_wc_button2', X0 + 0.09, TY, 0.806, 0.809, 0.015, 'M_Brass', seg=24)
 # toilet roll holder between the pan and the vanity
-xcyl('L_roll_post', X0, X0 + 0.06, 1.70, 0.72, 0.008, 'M_Brass', seg=12)
-ycyl('L_roll_bar', 1.62, 1.70, X0 + 0.06, 0.72, 0.007, 'M_Brass', seg=12)
-xcyl('L_roll_plate', X0, X0 + 0.006, 1.70, 0.72, 0.025, 'M_Brass', seg=20)
+RHY = (TY + 0.185 + VAN[0]) / 2 + 0.04
+xcyl('L_roll_post', X0, X0 + 0.06, RHY, 0.72, 0.008, 'M_Brass', seg=12)
+ycyl('L_roll_bar', RHY - 0.08, RHY, X0 + 0.06, 0.72, 0.007, 'M_Brass', seg=12)
+xcyl('L_roll_plate', X0, X0 + 0.006, RHY, 0.72, 0.025, 'M_Brass', seg=20)
 
 # ----------------------------------------------------------------- vanity: floating timber drawers, grey stone top,
 # undermount basin, brass wall spout + mixer, arched brass mirror
@@ -347,8 +364,8 @@ BX0, BX1, BY0, BY1 = X0 + 0.11, X0 + 0.45, VC - 0.24, VC + 0.24      # basin cut
 for nm, a in (('back', (X0, BX0, VA, VB)), ('front', (BX1, X0 + VD, VA, VB)), ('s', (BX0, BX1, VA, BY0)), ('n', (BX0, BX1, BY1, VB))):
     box(f'L_van_top_{nm}', a[0], a[1], a[2], a[3], VZ - 0.04, VZ, 'M_GreyStone', 'LM_L_FIT', skip=('nz',))
 box('L_van_apron', X0 + VD - 0.02, X0 + VD, VA, VB, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')
-box('L_van_end_s', X0, X0 + VD, VA, VA + 0.02, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')
-box('L_van_end_n', X0, X0 + VD, VB - 0.02, VB, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')
+box('L_van_end_s', X0, X0 + VD - 0.02, VA, VA + 0.02, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')   # stops at the apron: no overlapping faces
+box('L_van_end_n', X0, X0 + VD - 0.02, VB - 0.02, VB, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')   # stops at the apron: no overlapping faces
 basin('L_van_basin', BX0, BX1, BY0, BY1, VZ - 0.04, 0.16, 'M_Ceramic', r=0.04)
 box('L_van_carc', X0, X0 + VD - 0.04, VA + 0.01, VB - 0.005, 0.30, VZ - 0.12, 'M_Vanity', 'LM_L_FIT', skip=('nx', 'pz'))   # open top: the basin sits in it
 fronts_x('L_van_dr', VA + 0.02, VB - 0.005, X0 + VD - 0.04, 1, 0.30, VZ - 0.125, [0.5, 0.5], 'M_Vanity', handle=None)
@@ -371,13 +388,11 @@ prism_x('L_mirror', arch(VC, MW, MZB, MZS, inset=0.012), X0 + 0.022, X0 + 0.024,
 # ----------------------------------------------------------------- east wall: built-in washer/dryer tower, laundry tub bench
 EXF = X1 - DEPTH               # cabinet front line (door faces)
 SA, SB = STACK
+TT = 1.86                      # top of the tower: just above the dryer
 for nm, a, b in (('s', SA, SA + FT), ('n', SB - FT, SB)):
-    box(f'L_tower_{nm}', EXF, X1, a, b, 0, CABH, 'M_Cab', 'LM_L_FIT', skip=('px',))
-box('L_tower_back', X1 - 0.01, X1, SA + FT, SB - FT, 0, 1.86, 'M_CabShadow', 'NOLM')
-box('L_tower_shelfcav', EXF + FT, X1, SA + FT, SB - FT, 1.84, 1.86, 'M_Cab', 'LM_L_FIT', skip=('px', 'pz'))
-box('L_tower_upcarc', EXF + FT, X1, SA + FT, SB - FT, 1.86, CABH, 'M_CabShadow', 'NOLM', skip=('px', 'nx', 'pz'))
-fronts_x('L_tower_up', SA + FT, SB - FT, EXF + FT, -1, 1.86, CABH, [1.0], 'M_Cab', handle='h', hpos='bottom')
-box('L_tower_top', EXF, X1, SA, SB, CABH - 0.001, CABH, 'M_Cab', 'LM_L_FIT', skip=('px', 'nz'))
+    box(f'L_tower_{nm}', EXF, X1, a, b, 0, TT, 'M_Cab', 'LM_L_FIT', skip=('px',))
+box('L_tower_back', X1 - 0.01, X1, SA + FT, SB - FT, 0, TT - 0.025, 'M_CabShadow', 'NOLM')
+box('L_tower_top', EXF, X1, SA, SB, TT - 0.025, TT, 'M_Cab', 'LM_L_FIT', skip=('px',))   # no cupboard above (owner's request)
 AY0, AY1 = SA + FT + 0.02, SB - FT - 0.02          # appliances (600 wide)
 AYC = (AY0 + AY1) / 2
 AXF = X1 - 0.65                                    # appliance front (600 deep + hoses)

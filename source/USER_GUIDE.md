@@ -44,8 +44,9 @@
   - Finishes matched to our existing bathroom: white rectangular wall tiles to the ceiling, grey finger mosaic on the shower wall, grey stone floor and vanity top, brushed-brass tapware.
   - Walk-in shower 1.0 m deep across the full width of the room at the window end, lightly tinted fixed glass both sides, brass rain head on a wall arm and a wall mixer. Frosted window.
   - At the far end of the shower, away from the shower head: a brass towel rail with two towels, and a small quarter-round step clad in the grey mosaic with a stone top.
-  - Back-to-wall toilet with a brass flush plate, and a timber vanity with an undermount basin, a brass wall spout and an arched brass mirror.
-  - Washer and dryer stacked in a built-in tower, and a deep stainless laundry tub in a bench with soft grey cupboards and brass handles (no overhead cupboards).
+  - Back-to-wall toilet with a rounded pan and its ceramic cistern (with a brass push button), with a metre of space between the shower glass and the vanity.
+  - A 900 mm timber vanity with an undermount basin, a brass wall spout and an arched brass mirror.
+  - Washer and dryer stacked in a built-in tower (no cupboard above it), and a deep stainless laundry tub in a bench with soft grey cupboards and brass handles (no overhead cupboards).
   - The door is shown closed. The downlights are shown switched on.
 
 Furniture, styling and the garden are generic, so treat finishes as indicative only. Textures and models are CC0, from ambientCG and Poly Haven.
