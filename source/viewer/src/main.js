@@ -67,9 +67,11 @@ const ROOMS = {
     box: [[7.89, 3.62, 0], [9.987, 0, 3.0]], probe: [8.94, 1.85, 1.45], center: [8.94, 1.81],
     orbit: { min: 4, max: 12, minPolar: 0.06, maxPolar: 0.40 }, walk: [8.1, 9.75, 0.25, 3.4],
     exposure: { eye: 2.2, doll: 2.0 },
-    // small room, seen close up: softer shower-glass reflections, brushed (rougher) stainless tub
+    // small room, seen close up: lightly tinted shower glass so the panels read as glass, brushed (rougher) stainless tub
     tweak: () => {
-      for (const m of copiesOf('M_Glass', 'laundry')) m.envMapIntensity = 0.12;
+      for (const m of copiesOf('M_Glass', 'laundry')) {
+        m.blending = THREE.NormalBlending; m.color.set('#d3e2dc'); m.opacity = 0.2; m.envMapIntensity = 0.3; m.needsUpdate = true;
+      }
       for (const m of copiesOf('M_Steel', 'laundry')) m.roughness = 0.45;
     },
     spots: [['dollhouse', 'Dollhouse'], ['door', 'In the doorway'], ['vanity', 'At the vanity'], ['shower', 'In the shower'], ['washer', 'At the washer']],
@@ -173,6 +175,12 @@ function tileSet({ size, w, h, offset = 0, grout = 0.002, base, vary = 4, groutC
 }
 const kitchenTiles = tileSet({ size: 0.6, w: 0.075, h: 0.3, base: [243, 243, 241], vary: 3, groutCol: '#d9d7d2' });   // vertical stack 75 x 300
 const wallTiles = tileSet({ size: 1.2, w: 0.6, h: 0.2, offset: 0.5, base: [244, 244, 241], vary: 2, groutCol: '#dcdbd7' });   // white 600 x 200, half bond
+function towelTexture() {   // white towelling with thin grey stripes (like the towel in the existing bathroom)
+  const W = 256; const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
+  g.fillStyle = '#f2f0ec'; g.fillRect(0, 0, W, W);
+  g.fillStyle = '#c9c8c4'; for (const y of [0.2, 0.7]) g.fillRect(0, y * W, W, 0.04 * W);
+  return canvasTex(c, 0.16, true);
+}
 const mosaic = tileSet({ size: 0.3, w: 0.02, h: 0.15, base: [140, 141, 137], vary: 9, groutCol: '#8f908c', grout: 0.0025, nrm: 0.9 });   // grey finger mosaic
 function frostedTexture() {
   const W = 256; const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
@@ -256,11 +264,12 @@ const BASE = {
   M_Mirror: std({ color: '#e8eaeb', metalness: 1, roughness: 0.02 }),
   M_Frosted: std({ color: '#ffffff', emissive: '#ffffff', emissiveMap: frostedTexture(), emissiveIntensity: 0.33, roughness: 0.35 }),
   M_DownlightOn: std({ color: '#ffffff', emissive: '#fff3df', emissiveIntensity: 0.7, roughness: 0.5 }),
+  M_Towel: std({ color: '#ffffff', map: towelTexture(), normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.15 }), roughness: 1.0, normalScale: new THREE.Vector2(0.8, 0.8) }),
 };
 BASE.M_Glass.envMapIntensity = 1.0;
 // on baked (lightmapped) surfaces the probe only adds reflections: keep them subtle on matte paint & fabric
 const SPEC_SCALE = { M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
-  M_WallTile: 0.6, M_Mosaic: 0.5, M_StoneFloor: 0.35, M_GreyStone: 0.5, M_Vanity: 0.3 };
+  M_WallTile: 0.6, M_Mosaic: 0.5, M_StoneFloor: 0.35, M_GreyStone: 0.5, M_Vanity: 0.3, M_Towel: 0.3 };
 const PROBE_LIT = new Set(['M_Carpet']);   // lightmapped groups, but lit by the reflection probe instead (islands too small to bake cleanly)
 
 // all instantiated copies per base name (per room and lightmap group), so colour swaps hit every copy

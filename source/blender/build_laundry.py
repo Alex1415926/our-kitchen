@@ -4,6 +4,7 @@
 # Finishes match the owner's existing bathroom: white horizontal wall tiles to the ceiling, grey finger mosaic
 # on the shower wall, grey stone floor and tops, timber vanity, brushed brass fittings, arched brass mirror.
 # Washer + dryer are stacked in a built-in tower; a deep laundry tub sits where the plan's washer was.
+# Shower: towel rail with two towels and a quarter-round mosaic step at the end away from the shower head.
 #
 #   blender -b --factory-startup -noaudio --python blender/build_laundry.py -- out=.../scene.glb [bake=1]
 import bpy, bmesh, math, os, sys, json
@@ -30,12 +31,11 @@ X1 = X0 + 2.097            # east inner face (wall to bed 3)
 Y1 = 3.62                  # north inner face (hall wall, in line with the kitchen return wall)
 TW, TE, TN, TS = 0.11, 0.136, 0.11, 0.28   # wall thicknesses (west, east, north, south external brick)
 KICK, CARC, TOP, FT, GAP, CABH = 0.15, 0.88, 0.92, 0.019, 0.003, 2.40
-DEPTH = 0.60               # east cabinets / west broom cupboard
+DEPTH = 0.60               # east cabinets
 WIN = (X0 + 0.05, X0 + 1.22, 1.00, 2.10)   # EW-11, existing 1170 x 1100 window (in the shower), frosted
 DOOR = (8.50, 9.32, 2.10)  # door from the hall (kept closed)
 SHOWER_Y = 1.00            # shower glass line (1,000 deep shower across the full width)
 VAN = (1.81, 3.08)         # vanity along the west wall
-BROOM = (3.08, Y1)         # broom cupboard (B)
 STACK = (1.04, 1.72)       # washer + dryer tower (where the plan's dryer is)
 BENCH = (1.72, Y1)         # laundry tub + cupboards, overheads above
 
@@ -81,6 +81,7 @@ mat('M_DownlightOn', '#ffffff', 0.4)
 mat('M_Brick', '#6e3d2c', 0.9)
 mat('M_Soil', '#3a2c22', 1.0)
 mat('M_Fence', '#7a6550', 0.85)
+mat('M_Towel', '#ecebe7', 1.0)
 
 COLS = {}
 def col(name):
@@ -121,7 +122,7 @@ def box(name, x0, x1, y0, y1, z0, z1, m, group='LM_L_FIT', skip=(), facemats=Non
         b = ob.modifiers.new('bevel', 'BEVEL'); b.width = bevel; b.segments = seg; b.limit_method = 'ANGLE'
     return ob
 
-def mesh_from_bm(name, bm, m, group, smooth=False):
+def mesh_from_bm(name, bm, m, group, smooth=False, uv=None):
     me = bpy.data.meshes.new(name)
     uvl = bm.loops.layers.uv.active or bm.loops.layers.uv.new('UVMap')
     bm.normal_update()
@@ -129,7 +130,7 @@ def mesh_from_bm(name, bm, m, group, smooth=False):
         ax = max(range(3), key=lambda i: abs(f.normal[i]))
         for l in f.loops:
             co = l.vert.co
-            l[uvl].uv = (co.y, co.z) if ax == 0 else ((co.x, co.z) if ax == 1 else (co.x, co.y))
+            l[uvl].uv = uv(co) if uv else ((co.y, co.z) if ax == 0 else ((co.x, co.z) if ax == 1 else (co.x, co.y)))
         f.smooth = smooth
     bm.to_mesh(me); bm.free()
     me.materials.append(MATS[m])
@@ -160,6 +161,16 @@ def prism_x(name, outline, x0, x1, m, group='NOLM'):
     """Flat plate: outline (y, z) in the YZ plane, extruded from x0 to x1."""
     bm = bmesh.new()
     f0 = [bm.verts.new((x0, y, z)) for (y, z) in outline]; f1 = [bm.verts.new((x1, y, z)) for (y, z) in outline]
+    bm.faces.new(f0); bm.faces.new(list(reversed(f1)))
+    n = len(outline)
+    for i in range(n): bm.faces.new([f0[i], f1[i], f1[(i + 1) % n], f0[(i + 1) % n]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh_from_bm(name, bm, m, group)
+
+def prism_y(name, outline, y0, y1, m, group='NOLM'):
+    """Flat profile: outline (x, z) in the XZ plane (may be concave), extruded from y0 to y1."""
+    bm = bmesh.new()
+    f0 = [bm.verts.new((x, y0, z)) for (x, z) in outline]; f1 = [bm.verts.new((x, y1, z)) for (x, z) in outline]
     bm.faces.new(f0); bm.faces.new(list(reversed(f1)))
     n = len(outline)
     for i in range(n): bm.faces.new([f0[i], f1[i], f1[(i + 1) % n], f0[(i + 1) % n]])
@@ -286,6 +297,35 @@ xcyl('L_mix_plate', X0, X0 + 0.010, SHY, 1.05, 0.065, 'M_Brass', seg=32)
 xcyl('L_mix_body', X0 + 0.010, X0 + 0.040, SHY, 1.05, 0.026, 'M_Brass', seg=24)
 ycyl('L_mix_lever', SHY, SHY + 0.09, X0 + 0.035, 1.05, 0.006, 'M_Brass', seg=12)
 box('L_waste', X0 + 0.43, X0 + 0.53, 0.45, 0.55, 0.0, 0.002, 'M_Brass', 'NOLM')
+# far (east) end of the shower, away from the head: brass towel rail with two striped towels, and a quarter-round
+# step / seat in the corner, clad in the grey mosaic with a grey stone top (like the step in the existing bathroom)
+RX, RZ, RY0, RY1 = X1 - 0.10, 1.30, 0.20, 0.90          # rail: 100 off the wall, 1,300 high, 700 long
+ycyl('L_rail_bar', RY0, RY1, RX, RZ, 0.011, 'M_Brass', seg=16)
+for y in (RY0 + 0.04, RY1 - 0.04):
+    xcyl(f'L_rail_post{int(y*100)}', RX, X1, y, RZ, 0.009, 'M_Brass', seg=12)
+    xcyl(f'L_rail_flange{int(y*100)}', X1 - 0.012, X1, y, RZ, 0.028, 'M_Brass', seg=24)
+def towel(name, y0, y1, front, back, t=0.012, ru=0.019, n=10):
+    """Towel folded over the rail: U-shaped profile (front leg towards the room, back leg towards the wall)."""
+    ro, ri = ru + t / 2, ru - t / 2
+    arc = lambda r, a0, a1: [(RX + r * math.cos(a0 + (a1 - a0) * i / n), RZ + r * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+    out = [(RX - ro, RZ - front)] + arc(ro, math.pi, 0) + [(RX + ro, RZ - back)]
+    inn = [(RX + ri, RZ - back)] + arc(ri, 0, math.pi) + [(RX - ri, RZ - front)]
+    return prism_y(name, out + inn, y0, y1, 'M_Towel', 'LM_L_FIT')
+towel('L_towel_a', RY0 + 0.03, RY0 + 0.33, front=0.50, back=0.42)
+towel('L_towel_b', RY1 - 0.33, RY1 - 0.03, front=0.44, back=0.50)
+SR, SH = 0.42, 0.42                                       # step radius / height (+ 30 stone top)
+def quarter(z0, z1, r, cap):
+    bm = bmesh.new(); n = 24
+    a = [math.pi / 2 + (math.pi / 2) * i / n for i in range(n + 1)]       # 90..180 degrees about the SE corner
+    lo = [bm.verts.new((X1 + r * math.cos(t), r * math.sin(t), z0)) for t in a]
+    hi = [bm.verts.new((X1 + r * math.cos(t), r * math.sin(t), z1)) for t in a]
+    for i in range(n): bm.faces.new([lo[i], lo[i + 1], hi[i + 1], hi[i]])
+    if cap: bm.faces.new([bm.verts.new((X1, 0, z1))] + hi)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+mesh_from_bm('L_step_body', quarter(0, SH, SR, False), 'M_Mosaic', 'LM_L_FIT',
+             uv=lambda co: (SR * math.atan2(co.y, co.x - X1), co.z))   # mosaic wraps round the curve
+mesh_from_bm('L_step_top', quarter(SH, SH + 0.03, SR + 0.012, True), 'M_GreyStone', 'LM_L_FIT')
 
 # ----------------------------------------------------------------- toilet: back-to-wall pan, in-wall cistern, brass flush plate
 TY = 1.43
@@ -308,6 +348,7 @@ for nm, a in (('back', (X0, BX0, VA, VB)), ('front', (BX1, X0 + VD, VA, VB)), ('
     box(f'L_van_top_{nm}', a[0], a[1], a[2], a[3], VZ - 0.04, VZ, 'M_GreyStone', 'LM_L_FIT', skip=('nz',))
 box('L_van_apron', X0 + VD - 0.02, X0 + VD, VA, VB, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')
 box('L_van_end_s', X0, X0 + VD, VA, VA + 0.02, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')
+box('L_van_end_n', X0, X0 + VD, VB - 0.02, VB, VZ - 0.12, VZ - 0.04, 'M_GreyStone', 'LM_L_FIT')
 basin('L_van_basin', BX0, BX1, BY0, BY1, VZ - 0.04, 0.16, 'M_Ceramic', r=0.04)
 box('L_van_carc', X0, X0 + VD - 0.04, VA + 0.01, VB - 0.005, 0.30, VZ - 0.12, 'M_Vanity', 'LM_L_FIT', skip=('nx', 'pz'))   # open top: the basin sits in it
 fronts_x('L_van_dr', VA + 0.02, VB - 0.005, X0 + VD - 0.04, 1, 0.30, VZ - 0.125, [0.5, 0.5], 'M_Vanity', handle=None)
@@ -325,14 +366,9 @@ MW, MZB, MZS = 0.90, 1.16, 1.90
 prism_x('L_mirror_frame', arch(VC, MW, MZB, MZS), X0, X0 + 0.022, 'M_Brass')
 prism_x('L_mirror', arch(VC, MW, MZB, MZS, inset=0.012), X0 + 0.022, X0 + 0.024, 'M_Mirror')
 
-# ----------------------------------------------------------------- broom cupboard (B): full height, soft grey
-BA, BB = BROOM
-box('L_broom_carc', X0, X0 + DEPTH - FT, BA + FT, BB, KICK, CABH, 'M_Cab', 'LM_L_FIT', skip=('nx', 'py'))
-box('L_broom_kick', X0, X0 + DEPTH - 0.06, BA + 0.02, BB, 0, KICK, 'M_Kick', 'NOLM', skip=('nx', 'nz', 'py'))
-box('L_broom_side', X0, X0 + DEPTH, BA, BA + FT, 0, CABH, 'M_Cab', 'LM_L_FIT', skip=('nx',))
-fronts_x('L_broom_dr', BA + FT, BB, X0 + DEPTH - FT, 1, KICK, CABH, [1.0], 'M_Cab', handle='v', hside=-1)
+# (no broom cupboard: removed at the owner's request; the wall north of the vanity is plain tile)
 
-# ----------------------------------------------------------------- east wall: built-in washer/dryer tower, laundry tub bench, overheads
+# ----------------------------------------------------------------- east wall: built-in washer/dryer tower, laundry tub bench
 EXF = X1 - DEPTH               # cabinet front line (door faces)
 SA, SB = STACK
 for nm, a, b in (('s', SA, SA + FT), ('n', SB - FT, SB)):
@@ -394,13 +430,7 @@ cyl('L_tub_tap_col', TPX, TC, TOP + 0.03, TOP + 0.38, 0.014, 'M_Brass')
 xcyl('L_tub_tap_arm', TPX - 0.24, TPX, TC, TOP + 0.38, 0.013, 'M_Brass', seg=16)
 cyl('L_tub_tap_spout', TPX - 0.24, TC, TOP + 0.30, TOP + 0.38, 0.013, 'M_Brass')
 ycyl('L_tub_tap_lever', TC + 0.05, TC + 0.12, TPX, TOP + 0.12, 0.006, 'M_Brass', seg=12)
-# overheads above the bench, brass handles along the bottom like the kitchen
-OD = 0.36; OX = X1 - OD
-box('L_over_carc', OX, X1, QA, QB, 1.60, CABH, 'M_CabShadow', 'NOLM', skip=('px', 'py', 'pz'))
-box('L_over_top', OX - FT, X1, QA, QB, CABH - 0.001, CABH, 'M_Cab', 'LM_L_FIT', skip=('px', 'nz', 'py'))
-OW = (QB - QA) / 3
-for k in range(3):
-    fronts_x(f'L_over{k}', QA + k * OW, QA + (k + 1) * OW, OX, -1, 1.60, CABH, [1.0], 'M_Cab', handle='h', hpos='bottom')
+# (no overhead cupboards above the bench: removed at the owner's request)
 
 # ----------------------------------------------------------------- outside (bake only: shapes the daylight through the window)
 GZ = -0.35
