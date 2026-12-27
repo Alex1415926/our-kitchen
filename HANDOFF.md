@@ -65,6 +65,10 @@ source/
   - Cabinet height: 2.4 m.
   - L-sofa: X 1.78–4.78. Side sofa back: X 6.23, leaving a 0.9 m walkway to the stair dwarf wall at X 7.13.
   - Table: 2.3 × 0.95 m.
+  - South bench run: X 2.93 (dining end, no pantry) to 7.78. South overheads: X 2.93–4.43. All overhead doors have brass bar handles along the bottom edge.
+  - Sink (facing the window): prep bowl X 5.40–5.67 (right), steel divider, main bowl X 5.70–6.16 and tap (left).
+  - Stair: 18 risers of 183 mm to 3.3 m. Four winders about a newel at (7.22, 8.09), so the bottom step faces west, then 13 straight treads (280 going) to Y 4.45. Cream carpet; solid wall below the string, white balustrade above (`build.py`, stair section).
+  - Floorboards run north–south. That is a texture rotation on `M_Floor` in `main.js`, not geometry.
 - **Finishes are fixed:** soft grey cabinets with a Carrara benchtop. The owner removed the colour picker; `palettes.js` is kept only for those defaults.
 - **Keep the file under about 20 MB.** The owner may also email it.
 - **Don't add names, the street address or the DA plan PDF to the repo.** It is public.

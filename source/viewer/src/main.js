@@ -133,7 +133,8 @@ const BASE = {
   M_Ceiling: std({ color: '#f6f5f2', roughness: 0.95 }),
   M_Trim: std({ color: '#f4f3ef', roughness: 0.62 }),
   M_Frame: std({ color: '#f1f1ee', roughness: 0.35 }),
-  M_Floor: std({ map: loadTex('floor_c.webp', { size: 0.95 }), normalMap: loadTex('floor_n.webp', { srgb: false, size: 0.95 }), roughnessMap: loadTex('floor_r.webp', { srgb: false, size: 0.95 }), roughness: 1.0, normalScale: new THREE.Vector2(0.6, 0.6) }),
+  // boards run north-south (window wall to window wall): the texture is turned 90 degrees
+  M_Floor: std({ map: loadTex('floor_c.webp', { size: 0.95, rot: Math.PI / 2 }), normalMap: loadTex('floor_n.webp', { srgb: false, size: 0.95, rot: Math.PI / 2 }), roughnessMap: loadTex('floor_r.webp', { srgb: false, size: 0.95, rot: Math.PI / 2 }), roughness: 1.0, normalScale: new THREE.Vector2(0.6, 0.6) }),
   M_Brick: std({ color: '#ffffff', map: brickTexture(), roughness: 0.95 }),
   M_WallCut: std({ color: '#3d3a37', roughness: 0.9 }),
   M_Cab: std({ color: '#cfcdc8', roughness: 0.42 }),
@@ -165,11 +166,12 @@ const BASE = {
   M_Downlight: std({ color: '#f0f0f0', roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.02 }),
   M_Cord: std({ color: '#161616', roughness: 0.6 }),
   M_Soil: std({ color: '#ffffff', map: loadTex('grass_c.webp', { size: 2.5 }), roughness: 1.0 }),
+  M_Carpet: std({ color: '#ffffff', map: loadTex('carpet_c.webp', { size: 0.6 }), normalMap: loadTex('rug_n.webp', { srgb: false, size: 0.6 }), roughness: 1.0, normalScale: new THREE.Vector2(0.6, 0.6) }),
   M_Glass: new THREE.MeshStandardMaterial({ color: '#000000', roughness: 0.02, metalness: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
 };
 BASE.M_Glass.envMapIntensity = 1.0;
 // on baked (lightmapped) surfaces the probe only adds reflections: keep them subtle on matte paint & fabric
-const SPEC_SCALE = { M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5 };
+const SPEC_SCALE = { M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4 };
 
 // all instantiated copies per base name (lightmap variants), so colour swaps hit every copy
 const COPIES = {};

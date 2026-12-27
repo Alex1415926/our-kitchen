@@ -32,6 +32,9 @@ for key,a in [('sofa','Fabric036'),('boucle','Fabric045'),('chair','Fabric066'),
         g=ImageOps.grayscale(im); arr=np.asarray(g).astype(np.float32); arr=(arr-arr.mean())*0.8+215; im=Image.fromarray(np.clip(arr,0,255).astype(np.uint8)).convert('RGB')
     save(im,f'{key}_c.webp',1024); save(Image.open(f(a,'NormalGL')),f'{key}_n.webp',1024,88)
 save(Image.open(f('Grass004','Color')),'grass_c.webp',1024)
+# stair carpet: cream, from the same CC0 carpet scan as the rug with a little less contrast
+c=np.asarray(ImageOps.grayscale(Image.open(f('Carpet016','Color')))).astype(np.float32); c=(c-c.mean())*0.7
+save(Image.fromarray(np.clip(c[...,None]+np.array([0xe6,0xdc,0xcb],np.float32),0,255).astype(np.uint8)),'carpet_c.webp',512)
 # garden background + small env
 bg=Image.open('/home/user/reno3d/assets/hdri/meadow_tonemapped.jpg'); bg.resize((4096,2048),Image.LANCZOS).save(f'{O}/garden_bg.webp','WEBP',quality=80,method=6)
 bg.resize((1024,512),Image.LANCZOS).save(f'{O}/garden_env.webp','WEBP',quality=85)

@@ -23,18 +23,20 @@
   - Room about 8.1 m × 9.0 m with a 3.0 m ceiling.
   - Windows, doors, island, dining and family layout as drawn.
 - **Kitchen:** a concept design inside the plan's footprint, in the style of the current kitchen.
-  - Flat-panel doors and brushed-brass handles.
+  - Flat-panel doors and brushed-brass handles on every cabinet, overheads included.
   - Soft grey cabinets with a Carrara marble benchtop.
   - All cabinetry stops at 2.4 m, and benches are 620 mm deep throughout.
+  - The back bench runs 4.85 m, right to the dining end (no tall pantry), with 1.5 m of overhead cupboards at that end.
   - A 2.5 m × 1.0 m island with four backless timber stools.
   - Vertical white tile splashback.
   - 40 mm benchtop that runs down both ends of the island.
-  - Double sink (main bowl plus a smaller prep bowl).
+  - Double sink under the window: facing it, the main bowl and tap are on the left, the smaller prep bowl on the right, with a stainless divider.
   - Freestanding 900 mm silver double-door fridge.
   - Recessed downlights only.
 - **Dining:** our timber table extended to 2.3 m, with eight Queen Anne-style chairs (one at each end, three each side).
+- **Stairs:** cream carpet. Four winders at the bottom turn the stair so it comes out facing the back door. Solid white wall below, and a white-painted balustrade (square balusters and handrail) above.
 - **Family:** a 3 m four-seat L-shaped sofa facing the TV (the L return at the back-door end), a second sofa by the stairs with a 0.9 m walkway behind it, and a large rug. Three simple figures sit on the sofa for scale: a 1.8 m man, a 1.7 m woman and a 0.75 m baby.
-- **Floor:** honey-toned boards, colour-matched to the photos of the existing floor.
+- **Floor:** honey-toned boards running north–south (from the windows on one side to the windows on the other), colour-matched to the photos of the existing floor.
 - **Lighting:** daylight simulated in Blender (Cycles) and stored in the model, so it stays smooth on an ordinary laptop. The sun is deliberately kept out of the room for now.
 
 Furniture, styling and the garden are generic, so treat finishes as indicative only. Textures and models are CC0, from ambientCG and Poly Haven.

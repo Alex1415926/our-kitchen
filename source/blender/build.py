@@ -97,6 +97,7 @@ mat('M_Screen', '#060606', 0.08)
 mat('M_Downlight', '#f2f2f2', 0.4)
 mat('M_Cord', '#151515', 0.6)
 mat('M_Soil', '#3a2c22', 1.0)
+mat('M_Carpet', '#e3d7c1', 0.95)
 
 # ----------------------------------------------------------------- collections
 COLS = {}
@@ -307,7 +308,7 @@ box('W_E_arch_l', XF - 0.015, XF, DLIV[0] - 0.07, DLIV[0], 0, 2.17, 'M_Trim', 'N
 box('W_E_arch_r', XF - 0.015, XF, DLIV[1], DLIV[1] + 0.07, 0, 2.17, 'M_Trim', 'NOLM')
 box('W_E_arch_t', XF - 0.015, XF, DLIV[0] - 0.07, DLIV[1] + 0.07, 2.10, 2.17, 'M_Trim', 'NOLM')
 
-# floor (boards run east-west, the long axis of the house, like the existing floor)
+# floor (board direction is set in the viewer: they run north-south, window wall to window wall)
 box('FLOOR_a', 0, XK, 0, YR, -0.05, 0, 'M_Floor', 'LM_FLOOR', skip=('nz', 'nx', 'px', 'ny', 'py'))
 box('FLOOR_b', 0, XF, YR, D, -0.05, 0, 'M_Floor', 'LM_FLOOR', skip=('nz', 'nx', 'px', 'ny', 'py'))
 box('FLOOR_thr1', -T, 0, D01[0], D01[1], -0.05, 0, 'M_Floor', 'LM_FLOOR', skip=('nz', 'px', 'ny', 'py'))
@@ -362,34 +363,75 @@ DL = [(x, y) for x in (1.6, 3.6, 5.6) for y in (5.6, 7.7)] + [(4.08, 2.0), (4.88
 for i, (x, y) in enumerate(DL):
     cyl(f'CEIL_dl{i}', x, y, H - 0.006, H, 0.045, 'M_Downlight', 'NOLM', seg=20)
 
-# ----------------------------------------------------------------- stair (rises from the north, south to first floor)
-RISE = 3.3 / 17; GO = (8.95 - 4.45) / 16
+# ----------------------------------------------------------------- stair (rises from the north-east corner, south to the first floor)
+# Cream carpet. At the bottom, four winders turn about a newel (as drawn on A-05) so the first step faces
+# west, towards the back door; then a straight flight of 13. 18 risers over 3.3 m.
+# West side: a solid painted wall up to the string, with a white balustrade (square balusters + handrail) above.
+RISE = 3.3 / 18
 SX0, SX1 = 7.22, XF
-def zstair(y): return (8.95 - y) / GO * RISE
-for i in range(16):
-    y1 = 8.95 - i * GO; y0 = y1 - GO; top = (i + 1) * RISE
-    box(f'STAIR_t{i}', SX0, SX1, y0, y1 + 0.02, top - 0.035, top, 'M_Floor', 'LM_MISC', skip=('px',))
-    if y0 > 5.5:   # solid steps over a closed under-stair cupboard
-        box(f'STAIR_b{i}', SX0, SX1, y0, y1, 0, top - 0.035, 'M_Wall', 'LM_MISC', skip=('px', 'nz', 'ny'))
-    else:
-        box(f'STAIR_r{i}', SX0, SX1, y1 - 0.02, y1, top - RISE - 0.035, top - 0.035, 'M_Wall', 'LM_MISC', skip=('px',))
-def slab_yz(name, x0, x1, ya, zab, zat, yb, zbb, zbt, m):
+WY = 8.09                     # south edge of the winder square = the newel / pivot line
+NW = 4                        # winders
+GO = (WY - 4.45) / 13         # going of the straight flight (0.28)
+def zstair(y): return ((WY - y) / GO + NW) * RISE      # line through the back corners of the straight treads
+def znose(y): return zstair(y) + RISE                   # pitch line through the nosings
+def y_nose(z): return WY - (z / RISE - NW - 1) * GO     # inverse of znose
+PIV = Vector((SX0, WY))
+WANG = (90, 64, 45, 26, 0)    # winder lines, degrees from east about the pivot (from the plan)
+def wpt(a):
+    d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a))))
+    t = (D - WY) / d.y if a >= 45 else (XF - SX0) / d.x
+    return PIV + t * d
+def winder(k):
+    a0, a1 = WANG[k - 1], WANG[k]            # front edge (towards the step below) and back edge
+    z1 = k * RISE; z0 = z1 - RISE
+    pts = [PIV, wpt(a0)] + ([Vector((XF, D))] if a0 > 45 > a1 else []) + [wpt(a1)]
+    bm = bmesh.new()
+    tread = bm.faces.new([bm.verts.new((p.x, p.y, z1)) for p in pts])
+    p0, p1 = pts[0], pts[1]
+    riser = bm.faces.new([bm.verts.new(v) for v in ((p0.x, p0.y, z0), (p1.x, p1.y, z0), (p1.x, p1.y, z1), (p0.x, p0.y, z1))])
+    bm.normal_update()
+    if tread.normal.z < 0: tread.normal_flip()
+    a = math.radians(a0)
+    if riser.normal.dot(Vector((-math.sin(a), math.cos(a), 0))) < 0: riser.normal_flip()
+    return mesh_from_bm(f'STAIR_w{k}', bm, 'M_Carpet', 'LM_MISC')
+for k in range(1, NW + 1):
+    winder(k)
+for j in range(13):           # straight flight: each step is a tread + riser shell (the space below is closed off)
+    y1 = WY - j * GO; y0 = y1 - GO; top = (NW + 1 + j) * RISE
+    box(f'STAIR_t{j}', SX0, SX1, y0, y1, top - RISE, top, 'M_Carpet', 'LM_MISC', skip=('px', 'nx', 'ny', 'nz'))
+def slab_yz(name, x0, x1, ya, zab, zat, yb, zbb, zbt, m, group='LM_MISC'):
     bm = bmesh.new()
     V = [bm.verts.new(p) for p in ((x0, ya, zab), (x1, ya, zab), (x1, ya, zat), (x0, ya, zat),
                                     (x0, yb, zbb), (x1, yb, zbb), (x1, yb, zbt), (x0, yb, zbt))]
     for f in ((0, 1, 2, 3), (4, 7, 6, 5), (0, 3, 7, 4), (1, 5, 6, 2), (3, 2, 6, 7), (0, 4, 5, 1)):
         bm.faces.new([V[i] for i in f])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return mesh_from_bm(name, bm, m, 'LM_MISC')
-YS = 8.95 - 12 * GO          # south edge of the solid part
+    return mesh_from_bm(name, bm, m, group)
+YS = WY - 9 * GO              # south edge of the closed under-stair cupboard (5.57)
 # sloped soffit under the high part (walk-through to the living room door)
 slab_yz('STAIR_soffit', SX0, SX1, 4.45, zstair(4.45) - 0.32, zstair(4.45) - 0.03, YS, zstair(YS) - 0.32, zstair(YS) - 0.03, 'M_Wall')
 box('STAIR_endwall', SX0, SX1, YS - 0.12, YS, 0, zstair(YS) - 0.3, 'M_Wall', 'LM_MISC', skip=('nz',))
-# dwarf wall + oak cap on the open (west) side
-th = 0.09; hh = 0.92
-slab_yz('STAIR_dwarfA', SX0 - th, SX0, 8.1, 0, zstair(8.1) + hh, YS, 0, zstair(YS) + hh, 'M_Wall')
-slab_yz('STAIR_dwarfB', SX0 - th, SX0, YS, zstair(YS) - 0.32, zstair(YS) + hh, 4.45, zstair(4.45) - 0.32, zstair(4.45) + hh, 'M_Wall')
-slab_yz('STAIR_cap', SX0 - th - 0.015, SX0 + 0.015, 8.1, zstair(8.1) + hh, zstair(8.1) + hh + 0.035, 4.45, zstair(4.45) + hh, zstair(4.45) + hh + 0.035, 'M_Oak')
+# west side: solid wall up to the string (just above the nosings), white balustrade above
+th = 0.09; SW0 = SX0 - th; BX = SX0 - th / 2      # wall faces and centre line
+ST = 0.03                     # string top above the nosing line
+HR = 0.78                     # handrail top above the nosing line (about the old wall height)
+HW, HH = 0.065, 0.055         # handrail width / depth
+CZ = 3.02                     # balustrade parts stop just inside the ceiling / void bulkhead
+slab_yz('STAIR_stringA', SW0, SX0, WY, 0, znose(WY) + ST, YS, 0, znose(YS) + ST, 'M_Wall')
+slab_yz('STAIR_stringB', SW0, SX0, YS, zstair(YS) - 0.32, znose(YS) + ST, 4.45, zstair(4.45) - 0.32, znose(4.45) + ST, 'M_Wall')
+yc = y_nose(CZ - ST - 0.02)   # string capping disappears into the ceiling here
+slab_yz('STAIR_scap', SW0 - 0.007, SX0 + 0.007, WY, znose(WY) + ST, znose(WY) + ST + 0.02, yc, znose(yc) + ST, znose(yc) + ST + 0.02, 'M_Trim', 'NOLM')
+yh = y_nose(CZ + 0.03 - HR + HH)
+slab_yz('STAIR_hrail', BX - HW / 2, BX + HW / 2, WY, znose(WY) + HR - HH, znose(WY) + HR, yh, znose(yh) + HR - HH, znose(yh) + HR, 'M_Trim', 'NOLM')
+for j in range(13):           # two square balusters per tread
+    for f in (0.25, 0.75):
+        y = WY - (j + f) * GO
+        zb = znose(y) + ST + 0.01; zt = min(znose(y) + HR - HH + 0.01, CZ)
+        if zb < CZ - 0.05:
+            box(f'STAIR_bal{j}_{int(f * 100)}', BX - 0.016, BX + 0.016, y - 0.016, y + 0.016, zb, zt, 'M_Trim', 'NOLM', skip=('nz',))
+NZ = znose(WY) + HR + 0.06    # newel at the pivot of the winders
+box('STAIR_newel', SW0 - 0.01, SX0, WY - 0.05, WY + 0.05, 0, NZ, 'M_Trim', 'NOLM', skip=('nz',))
+box('STAIR_newel_cap', SW0 - 0.025, SX0 + 0.015, WY - 0.065, WY + 0.065, NZ, NZ + 0.03, 'M_Trim', 'NOLM')
 
 # living room glimpse (stub room beyond the doorway)
 box('LIV_floor', XF + TI, XF + 4.0, 3.2, 8.0, -0.05, 0, 'M_Floor', 'LM_FLOOR', skip=('nz', 'nx', 'px', 'ny', 'py'))
@@ -400,7 +442,7 @@ box('CEIL_liv', XF + TI, XF + 4.1, 3.1, 8.1, H, H + 0.05, 'M_Ceiling', 'LM_MISC'
 
 # ----------------------------------------------------------------- kitchen
 KICK = 0.15; CARC = 0.88; TOP = BENCH; GAP = 0.003; FT = 0.019; CABH = 2.40
-def fronts_y(prefix, x0, x1, y_face, s, z0, z1, rows, m, handle='h', group='LM_KITCHEN', hlen=0.32):
+def fronts_y(prefix, x0, x1, y_face, s, z0, z1, rows, m, handle='h', group='LM_KITCHEN', hlen=0.32, hpos='top'):
     """Fronts on a run whose fronts face +-Y. rows = list of heights fractions (top->bottom) for drawers or None for door."""
     yo = y_face + s * FT
     n = len(rows); zs = [z1]
@@ -411,7 +453,7 @@ def fronts_y(prefix, x0, x1, y_face, s, z0, z1, rows, m, handle='h', group='LM_K
         o = box(f'{prefix}_{i}', x0 + GAP / 2, x1 - GAP / 2, y_face, yo, za, zb, m, group, bevel=0.0015, seg=1)
         obs.append(o)
         if handle == 'h':
-            hz = zb - 0.045 if n > 1 else zb - 0.06
+            hz = za + 0.06 if hpos == 'bottom' else (zb - 0.045 if n > 1 else zb - 0.06)
             cx = (x0 + x1) / 2; L = min(hlen, (x1 - x0) * 0.6)
             cyl(f'{prefix}_hd{i}', cx - L / 2, yo + s * 0.025, 0, L, 0.006, 'M_Brass', 'NOLM', seg=12, axis='X')
             for px in (cx - L / 2 + 0.02, cx + L / 2 - 0.02):
@@ -419,7 +461,7 @@ def fronts_y(prefix, x0, x1, y_face, s, z0, z1, rows, m, handle='h', group='LM_K
             bpy.data.objects[f'{prefix}_hd{i}'].location.z = hz
     return obs
 
-def fronts_x(prefix, y0, y1, x_face, s, z0, z1, rows, m, handle='h', group='LM_KITCHEN', hlen=0.32, vertical=False, hside=1):
+def fronts_x(prefix, y0, y1, x_face, s, z0, z1, rows, m, handle='h', group='LM_KITCHEN', hlen=0.32, vertical=False, hside=1, hpos='top'):
     xo = x_face + s * FT
     n = len(rows); zs = [z1]
     for r in rows: zs.append(zs[-1] - (z1 - z0) * r)
@@ -427,7 +469,7 @@ def fronts_x(prefix, y0, y1, x_face, s, z0, z1, rows, m, handle='h', group='LM_K
         za, zb = zs[i + 1] + GAP / 2, zs[i] - GAP / 2
         box(f'{prefix}_{i}', x_face, xo, y0 + GAP / 2, y1 - GAP / 2, za, zb, m, group, bevel=0.0015, seg=1)
         if handle == 'h':
-            hz = zb - 0.045 if n > 1 else zb - 0.06
+            hz = za + 0.06 if hpos == 'bottom' else (zb - 0.045 if n > 1 else zb - 0.06)
             cy = (y0 + y1) / 2; L = min(hlen, (y1 - y0) * 0.6)
             o = cyl(f'{prefix}_hd{i}', xo + s * 0.025, cy - L / 2, 0, L, 0.006, 'M_Brass', 'NOLM', seg=12, axis='Y')
             o.location.z = hz
@@ -443,18 +485,12 @@ def fronts_x(prefix, y0, y1, x_face, s, z0, z1, rows, m, handle='h', group='LM_K
 
 # --- south run (along south wall, fronts face +Y at y = 0.60)
 SY = 0.60
-# tall pantry at the west end (floor to ceiling)
-box('K_pantry_carc', 2.93, 3.68, 0, SY, KICK, CABH, 'M_Cab', 'LM_KITCHEN', skip=('nz', 'ny'))
-box('K_pantry_kick', 2.95, 3.66, 0, SY - 0.06, 0, KICK, 'M_Kick', 'NOLM', skip=('ny', 'nz'))
-box('K_pantry_side', 2.93 - FT, 2.93, 0, SY + FT, 0, CABH, 'M_Cab', 'LM_KITCHEN', skip=('ny',))
-fronts_y('K_pantry_dr', 2.93, 3.68, SY, 1, KICK, CABH, [1.0], 'M_Cab', handle=None)
-cyl('K_pantry_hd', 3.62, SY + FT + 0.025, 0.9, 1.8, 0.007, 'M_Brass', 'NOLM', seg=12)
-for pz in (0.93, 1.77):
-    p = cyl(f'K_pantry_hp{int(pz*100)}', 3.62, SY + FT, 0, 0.025, 0.005, 'M_Brass', 'NOLM', seg=8, axis='Y'); p.location.z = pz
-# base carcass south run (3.68 -> XK), corner shared with east run
-box('K_south_carc', 3.68, XK, 0, SY, KICK, CARC, 'M_CabShadow', 'NOLM', skip=('ny', 'px'))
-box('K_south_kick', 3.68, XK - 0.60, 0, SY - 0.06, 0, KICK, 'M_Kick', 'NOLM', skip=('ny', 'nz'))
-cols_s = [(3.68, 4.58, [0.28, 0.36, 0.36]), (4.58, 5.18, [0.28, 0.72]), (5.18, 6.38, [1.0]), (6.38, 6.98, [1.0]), (6.98, 7.04, None)]
+SXW = 2.93                    # west (dining) end of the run: bench all the way, no tall pantry
+box('K_south_end', SXW, SXW + FT, 0, SY + FT, 0, CARC, 'M_Cab', 'LM_KITCHEN', skip=('ny',))   # finished end panel
+# base carcass south run (SXW -> XK), corner shared with east run
+box('K_south_carc', SXW + FT, XK, 0, SY, KICK, CARC, 'M_CabShadow', 'NOLM', skip=('ny', 'px'))
+box('K_south_kick', SXW + FT, XK - 0.60, 0, SY - 0.06, 0, KICK, 'M_Kick', 'NOLM', skip=('ny', 'nz'))
+cols_s = [(SXW + FT, 3.68, [0.28, 0.36, 0.36]), (3.68, 4.58, [0.28, 0.36, 0.36]), (4.58, 5.18, [0.28, 0.72]), (5.18, 6.38, [1.0]), (6.38, 6.98, [1.0]), (6.98, 7.04, None)]
 for k, (a, b, rows) in enumerate(cols_s):
     if rows is None: continue
     if (a, b) == (5.18, 6.38):   # sink cabinet: pair of doors
@@ -485,7 +521,7 @@ box('K_fridge_side', FX - FT, XK, FY1, YR - TI, 0, CABH, 'M_Cab', 'LM_KITCHEN', 
 box('K_fridge_side2', FX - FT, XK, FY0, FY0 + FT, 0, CABH, 'M_Cab', 'LM_KITCHEN', skip=('px',))
 box('K_fridge_cav', FX, XK, FY0 + FT, FY1, 1.84, CABH, 'M_CabShadow', 'NOLM', skip=('px',))
 box('K_fridge_cavback', XK - 0.01, XK, FY0 + FT, FY1, 0, 1.84, 'M_CabShadow', 'NOLM')
-fronts_x('K_fridge_up', FY0 + FT, FY1, FX, -1, 1.86, CABH, [1.0], 'M_Cab', handle=None)
+fronts_x('K_fridge_up', FY0 + FT, FY1, FX, -1, 1.86, CABH, [1.0], 'M_Cab', handle='h', hpos='bottom')
 # freestanding stainless fridge, double doors (900 wide)
 FW0, FW1 = (FY0 + FY1) / 2 + FT / 2 - 0.45, (FY0 + FY1) / 2 + FT / 2 + 0.45
 add_bevel(box('K_frg_body', FX + 0.06, XK - 0.02, FW0, FW1, 0.0, 1.80, 'M_Fridge', 'NOLM'), 0.01, 2)
@@ -498,7 +534,7 @@ for j, (a, b) in enumerate(((FW0, FM - 0.003), (FM + 0.003, FW1))):
     for pz in (0.66, 1.48):
         p = cyl(f'K_frg_hp{j}{int(pz*100)}', FX - 0.03, hy, 0, 0.035, 0.008, 'M_Steel', 'NOLM', seg=10, axis='X'); p.location.z = pz
 # benchtops (40mm, 20mm overhang)
-box('K_bench_s1', 3.68, 5.40, 0, SY + 0.02, CARC, TOP, 'M_Bench', 'LM_KITCHEN', skip=('ny',))
+box('K_bench_s1', SXW, 5.40, 0, SY + 0.02, CARC, TOP, 'M_Bench', 'LM_KITCHEN', skip=('ny',))
 box('K_bench_s2', 5.40, 6.16, 0, 0.08, CARC, TOP, 'M_Bench', 'LM_KITCHEN', skip=('ny',))
 box('K_bench_s3', 5.40, 6.16, 0.50, SY + 0.02, CARC, TOP, 'M_Bench', 'LM_KITCHEN')
 box('K_bench_s4', 6.16, XK, 0, SY + 0.02, CARC, TOP, 'M_Bench', 'LM_KITCHEN', skip=('ny', 'px'))
@@ -511,15 +547,17 @@ def basin(name, x0, x1, y0, y1, depth):
     top = [f for f in bm.faces if f.normal.z > 0.9]; bmesh.ops.delete(bm, geom=top, context='FACES')
     bmesh.ops.reverse_faces(bm, faces=bm.faces)
     mesh_from_bm(name, bm, 'M_Steel', 'NOLM')
-basin('K_sink_main', 5.40, 5.86, 0.08, 0.50, 0.22)
-basin('K_sink_prep', 5.89, 6.16, 0.08, 0.50, 0.17)
-box('K_bench_div', 5.86, 5.89, 0.08, 0.50, CARC, TOP, 'M_Bench', 'LM_KITCHEN')
-# tap (square gooseneck, brushed brass)
-cyl('K_tap_base', 5.63, 0.08, TOP, TOP + 0.03, 0.026, 'M_Brass')
-cyl('K_tap_col', 5.63, 0.08, TOP + 0.03, TOP + 0.40, 0.014, 'M_Brass')
-cyl('K_tap_arm', 5.63, 0.08, 0, 0.22, 0.013, 'M_Brass', axis='Y').location.z = TOP + 0.40
-cyl('K_tap_spout', 5.63, 0.30, TOP + 0.31, TOP + 0.40, 0.013, 'M_Brass')
-cyl('K_tap_lever', 5.68, 0.08, 0, 0.07, 0.006, 'M_Brass', axis='X').location.z = TOP + 0.12
+# facing the window: small prep bowl on the right (west), main bowl + tap on the left (east)
+basin('K_sink_prep', 5.40, 5.67, 0.08, 0.50, 0.17)
+basin('K_sink_main', 5.70, 6.16, 0.08, 0.50, 0.22)
+box('K_sink_div', 5.668, 5.702, 0.08, 0.50, CARC - 0.17, CARC + 0.005, 'M_Steel', 'NOLM')   # stainless bridge between the bowls
+# tap (square gooseneck, brushed brass) behind the main bowl
+TPX, TPY = 5.93, 0.05
+cyl('K_tap_base', TPX, TPY, TOP, TOP + 0.03, 0.026, 'M_Brass')
+cyl('K_tap_col', TPX, TPY, TOP + 0.03, TOP + 0.40, 0.014, 'M_Brass')
+cyl('K_tap_arm', TPX, TPY, 0, 0.24, 0.013, 'M_Brass', axis='Y').location.z = TOP + 0.40
+cyl('K_tap_spout', TPX, TPY + 0.24, TOP + 0.31, TOP + 0.40, 0.013, 'M_Brass')
+cyl('K_tap_lever', TPX + 0.05, TPY, 0, 0.07, 0.006, 'M_Brass', axis='X').location.z = TOP + 0.12
 # cooktop (900 induction, black glass)
 box('K_cooktop', EX + 0.06, EX + 0.58, 0.99, 1.81, TOP, TOP + 0.006, 'M_BlackGlass', 'NOLM')
 for i, (cy_, r) in enumerate(((1.17, 0.10), (1.40, 0.13), (1.63, 0.10), (1.17, 0.10), (1.63, 0.10))):
@@ -531,7 +569,7 @@ for i, (cy_, r) in enumerate(((1.17, 0.10), (1.40, 0.13), (1.63, 0.10), (1.17, 0
     mod = ob.modifiers.new('w', 'WIREFRAME'); mod.thickness = 0.003
 # splashback tiles (white vertical stack) to 1.55m, window cut-out
 TZ = 1.55
-box('K_tile_s1', 3.68, W02[0], 0, 0.012, TOP, TZ, 'M_Tile', 'LM_KITCHEN', skip=('ny',))
+box('K_tile_s1', SXW, W02[0], 0, 0.012, TOP, TZ, 'M_Tile', 'LM_KITCHEN', skip=('ny',))
 box('K_tile_s2', W02[0], W02[1], 0, 0.012, TOP, W02[2] - 0.025, 'M_Tile', 'LM_KITCHEN', skip=('ny',))
 box('K_tile_s3', W02[1], XK, 0, 0.012, TOP, TZ, 'M_Tile', 'LM_KITCHEN', skip=('ny',))
 box('K_tile_e', XK - 0.012, XK, 0.012, FY0, TOP, TZ, 'M_Tile', 'LM_KITCHEN', skip=('px',))
@@ -546,9 +584,20 @@ for k, (a, b) in enumerate(((0.012, 0.95), (0.95, 1.85), (1.85, FY0))):
     if k == 1:
         box('K_hood_visor', OX - 0.04, OX + 0.02, a + 0.01, b - 0.01, z0 - 0.0, z0 + 0.07, 'M_Steel', 'NOLM')
         z0 += 0.07
-    fronts_x(f'K_ov{k}', a, b, OX, -1, z0, CABH, [1.0], 'M_Cab', handle=None)
+    fronts_x(f'K_ov{k}', a, b, OX, -1, z0, CABH, [1.0], 'M_Cab', handle='h', hpos='bottom')
 # under-cabinet strip lights (soft) - just a thin opal line
 box('K_ledstrip', OX + 0.02, OX + 0.04, 0.05, FY0 - 0.05, TZ + 0.045, TZ + 0.05, 'M_Opal', 'NOLM')
+# 1.5 m of overheads on the south wall, from the dining end of the bench (same depth / height as the east wall)
+SO0, SO1 = SXW, SXW + 1.5
+box('K_sov_carc', SO0 + FT, SO1 - FT, 0.0, OD, TZ + 0.05, CABH, 'M_CabShadow', 'NOLM', skip=('ny',))
+box('K_sov_top', SO0, SO1, 0.0, OD + FT, CABH - 0.001, CABH, 'M_Cab', 'LM_KITCHEN', skip=('ny', 'nz'))
+box('K_sov_endW', SO0, SO0 + FT, 0.0, OD + FT, TZ + 0.05, CABH, 'M_Cab', 'LM_KITCHEN', skip=('ny',))
+box('K_sov_endE', SO1 - FT, SO1, 0.0, OD + FT, TZ + 0.05, CABH, 'M_Cab', 'LM_KITCHEN', skip=('ny',))
+SOW = (SO1 - SO0 - 2 * FT) / 3
+for k in range(3):
+    a = SO0 + FT + k * SOW
+    fronts_y(f'K_sov{k}', a, a + SOW, OD, 1, TZ + 0.05, CABH, [1.0], 'M_Cab', handle='h', hpos='bottom', hlen=0.30)
+box('K_sov_led', SO0 + 0.05, SO1 - 0.05, OD - 0.04, OD - 0.02, TZ + 0.045, TZ + 0.05, 'M_Opal', 'NOLM')
 
 # --- island 3.2m x 1.0m, waterfall ends, seating overhang to the north
 IX0, IX1, IY0, IY1 = 3.63, 6.13, 1.50, 2.50
@@ -850,9 +899,7 @@ def place_ph(asset, name, x, y, z=0.0, rot=0.0, scale=1.0, fit=None):
     return new
 
 place_ph('ceramic_vase_01', 'vaseDT', DTX + 0.05, DTY + 0.55, 0.75, 0, fit=(2, 0.30))
-place_ph('ceramic_vase_03', 'vaseTV1', 3.45, D - 0.25, 0.55, 0, fit=(2, 0.36))
-place_ph('ceramic_vase_02', 'vaseTV2', 4.72, D - 0.25, 0.55, 0, fit=(2, 0.24))
-place_ph('side_table_01', 'sideL', LX1 - 3.0 - 0.32, 6.35, 0, 0, fit=(2, 0.52))
+# (no vases on the TV unit and no side table by the sofa: removed at the owner's request)
 place_ph('hanging_picture_frame_01', 'art1', 0.62, 5.2, 1.45, -90, fit=(2, 0.9)) if False else None
 
 # ----------------------------------------------------------------- outside: deck, louvre roof, fences
