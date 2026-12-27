@@ -35,6 +35,13 @@ save(Image.open(f('Grass004','Color')),'grass_c.webp',1024)
 # stair carpet: cream, from the same CC0 carpet scan as the rug with a little less contrast
 c=np.asarray(ImageOps.grayscale(Image.open(f('Carpet016','Color')))).astype(np.float32); c=(c-c.mean())*0.7
 save(Image.fromarray(np.clip(c[...,None]+np.array([0xe6,0xdc,0xcb],np.float32),0,255).astype(np.uint8)),'carpet_c.webp',512)
+# bath / laundry: grey stone (floor tiles with grout every 600 mm when the texture spans 1.2 m; plain for tops), warm timber vanity
+g=np.asarray(ImageOps.grayscale(Image.open(f('Marble012','Color'))).resize((1024,1024),Image.LANCZOS)).astype(np.float32)
+g=(g-g.mean())*1.35+0x92; st=np.clip(np.stack([g+2,g+1,g-2],-1),0,255).astype(np.uint8)
+save(Image.fromarray(st),'stone_c.webp',768,76)
+fl=st.copy(); fl[:3,:]=fl[511:514,:]=fl[:,:3]=fl[:,511:514]=(0xa8,0xa6,0xa1)
+save(Image.fromarray(fl),'stonefloor_c.webp',768,76)
+save(grade(Image.open(f('Wood060','Color')),'#8a5034'),'vanity_c.webp',768,76)
 # garden background + small env
 bg=Image.open('/home/user/reno3d/assets/hdri/meadow_tonemapped.jpg'); bg.resize((4096,2048),Image.LANCZOS).save(f'{O}/garden_bg.webp','WEBP',quality=80,method=6)
 bg.resize((1024,512),Image.LANCZOS).save(f'{O}/garden_env.webp','WEBP',quality=85)

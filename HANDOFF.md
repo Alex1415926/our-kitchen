@@ -3,7 +3,7 @@
 You are picking up a project built in an earlier Claude Code session. Read this file fully before doing anything.
 
 ## What this is
-An interactive, browser-based 3D model of the owner's planned rear extension: an open-plan kitchen, dining and family room. The owner shares it with his wife, who views it on a Windows laptop and sometimes on her phone. It is served by GitHub Pages from **`index.html` at the repository root**. That file is a single, self-contained build of about 10 MB.
+An interactive, browser-based 3D model of the owner's planned rear extension: an open-plan kitchen, dining and family room, plus (via a toggle at the top of the menu) the new **bath / laundry** behind the kitchen's east wall. Each room is its own baked scene. The owner shares it with his wife, who views it on a Windows laptop and sometimes on her phone. It is served by GitHub Pages from **`index.html` at the repository root**. That file is a single, self-contained build of about 10 MB.
 
 **Standing instruction from the owner:** he wants to iterate a lot. When a change is finished and tested, **commit it and push it straight to `main`** so the GitHub Pages site updates; he has explicitly authorised this. If a push to `main` is refused (branch protection or permissions), push a branch, open a pull request, and tell him to tap **Merge** in the GitHub app. Always tell him when the site will reflect the change (Pages takes 1–3 minutes). Open copies of the page reload themselves: see *Auto-update* below.
 
@@ -23,11 +23,13 @@ index.html                 <- the live site (built output; GitHub Pages serves t
 version.json               <- build id of index.html; open pages reload themselves when it changes
 HANDOFF.md, README.md, .gitignore, .nojekyll
 source/
-  blender/build.py         <- builds the whole scene from the DA plan dimensions, bakes lightmaps (Cycles), exports GLB
-  viewer/                  <- three.js viewer (Vite). src/main.js, src/dims.js (measurement labels), src/ui.css, index.html
+  blender/build.py         <- builds the kitchen / family scene from the DA plan dimensions, bakes lightmaps (Cycles), exports GLB
+  blender/build_laundry.py <- the same for the bath / laundry (self-contained; same coordinates; its own lightmap groups LM_L_*)
+  viewer/                  <- three.js viewer (Vite). src/main.js (ROOMS config at the top), src/dims.js + src/dims_laundry.js (measurement labels), src/ui.css, index.html
     src/assets/scene.glb   <- optimised scene (output of the bake pipeline)
     src/assets/lm/*.webp   <- baked lightmaps + meta.json (scales, white balance)
     src/assets/tex/*.webp  <- textures
+    src/assets/laundry/    <- the bath / laundry: scene.glb + lm/*.webp + lm/meta.json
   tools/                   <- pipeline scripts (setup, finalize, denoise, encode, optimise, split-thin, screenshot tests)
   spec/crop_room.png       <- crop of the floor plan (A-05) used to trace dimensions (1 px = 6.35 mm)
   out/hdri_rot.json        <- sun direction of the garden HDRI (used by build.py and encode_lm.py)
@@ -51,6 +53,16 @@ source/
 5. Run `bash tools/finalize.sh /home/user/reno3d/out/final`. This denoises (OIDN), encodes the lightmaps, splits thin faces, optimises the GLB and builds the viewer.
 6. Run `publish_site.sh`, test, then commit and push.
 
+**C. Bath / laundry geometry (about 15 minutes; the kitchen is untouched).**
+1. `bash source/tools/setup.sh --full` (once per session).
+2. Edit `source/blender/build_laundry.py` (from `source/`). Quick check without baking:
+   `tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build_laundry.py -- out=/home/user/reno3d/out/laundry/test.glb`
+3. Full bake (about 12 minutes; add `samplescale=0.12` for a 2-minute test bake):
+   `tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build_laundry.py -- out=/home/user/reno3d/out/laundry/final/scene.glb bake=1 > out/laundry/bake.log 2>&1`
+4. `bash tools/finalize_laundry.sh` (denoise, encode, split thin faces, optimise, copy to `viewer/src/assets/laundry/`, build), then `publish_site.sh`, test, commit and push.
+- The laundry is lit by daylight through its frosted window **and three downlights switched on** (spot lights in the bake, `lightw=` sets their power). Its viewer exposure is 2.2 eye / 2.0 dollhouse (`ROOMS.laundry.exposure` in `main.js`), tuned so its white walls match the kitchen's.
+- Adding a third room: add a `ROOMS` entry in `main.js` (scene, lightmaps, views, spots, dims, box, probe, exposure), a button in `#rooms` in `index.html`, and a build script like `build_laundry.py`.
+
 ## Auto-update
 Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `vite.config.js`). It is compiled into the page and written to `dist/version.json`; `publish_site.sh` copies both to the repository root. On the live site the page fetches `version.json` (no-store, cache-busted) on load, when the tab becomes visible and every minute while visible. If the id differs it reloads from `?v=<id>` (a fresh URL, so no cached copy is reused), keeping the view in the hash. It never reloads more than once per build every 2 minutes, and it is off for `file://` copies and inside the artifact viewer. **Always commit `version.json` together with `index.html`.**
 
@@ -61,6 +73,7 @@ Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `v
 - **Box-projected reflections** only apply inside the room box. Exterior objects use the garden environment.
 - **Glass** is additive reflection only (cheap on integrated GPUs).
 - **Exposure:** eye level 4.3, dollhouse 3.4, deck 2.3 (`main.js`).
+- **Probes are captured only after every file has loaded** (`whenIdle()` in `main.js`). Captured early, they record a black room and every probe-lit surface (brass, mirrors, ceramics, thin faces) renders black.
 - **Coordinates:** in Blender, X = east, Y = north, Z = up, origin at the inside SW corner (deck wall × south wall). The viewer converts with `B(x,y,z) = (x, z, -y)`.
 - **Key sizes:**
   - Room: 8.15 × 9.02 m, ceiling 3.0 m.
@@ -73,6 +86,10 @@ Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `v
   - Sink (facing the window): prep bowl X 5.40–5.67 (right), steel divider, main bowl X 5.70–6.16 and tap (left).
   - Stair: 18 risers of 183 mm to 3.3 m. Four winders about a newel at (7.22, 8.09), so the bottom step faces west, then 13 straight treads (280 going) to Y 4.45. Cream carpet; solid wall below the string, white balustrade above (`build.py`, stair section).
   - Floorboards run north–south. That is a texture rotation on `M_Floor` in `main.js`, not geometry.
+  - Bath / laundry (A-05 "BATH/L'DRY"): inside X 7.89–9.987, Y 0–3.62, ceiling 3.0. Door from the hall in the north wall (X 8.50–9.32), shown closed. Window EW-11 (1170 × 1100, frosted) in the south wall inside the shower.
+    West wall (kitchen side): shower mixer + brass rain head (Y 0.5), back-to-wall WC (Y 1.43), 1,270 timber vanity with grey stone top, undermount basin, brass wall spout and arched brass mirror (Y 1.81–3.08), full-height broom cupboard B (Y 3.08–3.62).
+    East wall: built-in tower with the washer below the dryer (Y 1.04–1.72; where the plan's dryer is), then a 1,900 bench with a deep stainless laundry tub where the plan's washer was, cupboards, and overheads to 2.4 m.
+    Shower: 1,000 deep across the full width, fixed frameless glass both sides with a 640 opening. Finishes match the owner's existing bathroom: white 600 × 200 wall tiles to the ceiling, grey finger mosaic on the shower (window) wall, grey stone floor and tops, brushed brass.
 - **Finishes are fixed:** soft grey cabinets with a Carrara benchtop. The owner removed the colour picker; `palettes.js` is kept only for those defaults.
 - **Keep the file under about 20 MB.** The owner may also email it.
 - **Don't add names, the street address or the DA plan PDF to the repo.** It is public.
@@ -85,6 +102,8 @@ Headless Chromium plus Playwright is in the image. Run scripts with `NODE_PATH=$
 - `dimtest.js <html>`: the measurement overlay.
 - `mobile2.js <html>`: iPhone 13 emulation; checks pinch zoom and tap-to-walk.
 - `shotcam.js`: a custom camera view, useful for close-ups.
+- `laundrytest.js <html> <outdir>`: switches to the bath / laundry with the toggle, screenshots its dollhouse, spots and measurements, and switches back. It must print `errors []`. (`shoot.js` also works for the laundry with `HASH='#room=laundry'` and the views `door vanity shower washer`.)
+- `mobile_laundry.js <html> <outdir>`: iPhone 13: opens the menu, switches room with the toggle and opens a laundry spot. It must print `errors []`.
 
 `interact.js` is obsolete; it targets the removed finishes panel. Look at the screenshots before you push.
 

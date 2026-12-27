@@ -5,14 +5,18 @@ import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CABINETS, BENCHTOPS } from './palettes.js';   // only the defaults are used now
 import { DIMS } from './dims.js';
+import { LDIMS } from './dims_laundry.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 
 import sceneUrl from './assets/scene.glb?url';
+import laundryUrl from './assets/laundry/scene.glb?url';
 const TEX = import.meta.glob('./assets/tex/*.{webp,jpg,png}', { eager: true, query: '?url', import: 'default' });
 const LM = import.meta.glob('./assets/lm/*.webp', { eager: true, query: '?url', import: 'default' });
 const LMMETA = import.meta.glob('./assets/lm/meta.json', { eager: true, import: 'default' });
+const LLM = import.meta.glob('./assets/laundry/lm/*.webp', { eager: true, query: '?url', import: 'default' });
+const LLMMETA = import.meta.glob('./assets/laundry/lm/meta.json', { eager: true, import: 'default' });
 const tex = (name) => TEX[`./assets/tex/${name}`];
 
 // ------------------------------------------------------------------ basics
@@ -32,18 +36,68 @@ scene.background = DOLL_BG;
 const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 400);
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-const ROOM_MIN = B(0, 9.02, 0), ROOM_MAX = B(8.15, 0, 3.0);  // three-space AABB (z flipped)
-const BOX_MIN = new THREE.Vector3(Math.min(ROOM_MIN.x, ROOM_MAX.x), 0, Math.min(ROOM_MIN.z, ROOM_MAX.z));
-const BOX_MAX = new THREE.Vector3(Math.max(ROOM_MIN.x, ROOM_MAX.x), 3.0, Math.max(ROOM_MIN.z, ROOM_MAX.z));
-const PROBE_POS = B(4.1, 4.4, 1.35);
-
 let needsRender = true;
 const invalidate = () => { needsRender = true; };
+
+// ------------------------------------------------------------------ the two rooms
+// Each room is its own baked scene (own GLB + lightmaps), with its own dollhouse, eye-level spots, measurements,
+// reflection probe and exposure. The toggle at the top of the menu switches between them.
+const ROOMS = {
+  kitchen: {
+    name: 'Kitchen & family', title: 'The new kitchen &amp; family room', sub: 'Rear extension &middot; concept model',
+    url: sceneUrl, lm: LM, meta: Object.values(LMMETA)[0] || {}, dims: DIMS, sky: true,
+    box: [[0, 9.02, 0], [8.15, 0, 3.0]], probe: [4.1, 4.4, 1.35], center: [4.1, 4.5],
+    orbit: { min: 7, max: 24, minPolar: 0.12, maxPolar: 0.43 }, walk: [0.35, 7.8, 0.35, 8.7],
+    exposure: { eye: 4.3, doll: 3.4, deck: 2.3 },
+    spots: [['dollhouse', 'Dollhouse'], ['enter', 'Walking in'], ['sink', 'At the sink'], ['stool', 'Island stool'],
+      ['dining', 'Dining table'], ['sofa', 'On the sofa'], ['deck', 'From the deck']],
+    views: {
+      dollhouse: { pos: B(-4.2, -5.6, 10.8), target: B(4.0, 4.4, 0.4), fov: 45 },
+      enter: { pos: B(7.95, 4.92, 1.62), target: B(2.6, 3.4, 1.2), fov: 64 },
+      sink: { pos: B(5.62, 1.02, 1.62), target: B(0.6, 5.0, 1.2), fov: 62 },
+      stool: { pos: B(4.51, 2.86, 1.24), target: B(5.9, 0.0, 1.32), fov: 64 },
+      dining: { pos: B(1.2, 4.05, 1.6), target: B(5.6, 0.9, 0.95), fov: 62 },
+      sofa: { pos: B(5.86, 6.85, 1.12), target: B(1.6, 2.3, 1.0), fov: 64 },
+      deck: { pos: B(-2.05, 5.7, 1.62), target: B(6.0, 3.0, 1.1), fov: 62 },
+    },
+  },
+  laundry: {
+    name: 'Bath & laundry', title: 'The new bath &amp; laundry', sub: 'Shower, vanity &amp; laundry &middot; concept model',
+    url: laundryUrl, lm: LLM, meta: Object.values(LLMMETA)[0] || {}, dims: LDIMS, sky: false,
+    box: [[7.89, 3.62, 0], [9.987, 0, 3.0]], probe: [8.94, 1.85, 1.45], center: [8.94, 1.81],
+    orbit: { min: 4, max: 12, minPolar: 0.06, maxPolar: 0.40 }, walk: [8.1, 9.75, 0.25, 3.4],
+    exposure: { eye: 2.2, doll: 2.0 },
+    // small room, seen close up: softer shower-glass reflections, brushed (rougher) stainless tub
+    tweak: () => {
+      for (const m of copiesOf('M_Glass', 'laundry')) m.envMapIntensity = 0.12;
+      for (const m of copiesOf('M_Steel', 'laundry')) m.roughness = 0.45;
+    },
+    spots: [['dollhouse', 'Dollhouse'], ['door', 'In the doorway'], ['vanity', 'At the vanity'], ['shower', 'In the shower'], ['washer', 'At the washer']],
+    views: {
+      dollhouse: { pos: B(5.9, -2.0, 6.9), target: B(8.94, 1.81, 0.5), fov: 45 },
+      door: { pos: B(8.92, 3.30, 1.62), target: B(8.75, 0.0, 1.15), fov: 72 },
+      vanity: { pos: B(9.30, 2.45, 1.62), target: B(7.89, 2.45, 1.35), fov: 70 },
+      shower: { pos: B(9.75, 0.40, 1.62), target: B(7.89, 0.75, 1.45), fov: 72 },
+      washer: { pos: B(8.30, 1.65, 1.55), target: B(9.987, 1.85, 1.05), fov: 72 },
+    },
+  },
+};
+for (const cfg of Object.values(ROOMS)) {
+  const a = B(...cfg.box[0]), b = B(...cfg.box[1]);
+  cfg.boxMin = new THREE.Vector3(Math.min(a.x, b.x), 0, Math.min(a.z, b.z));
+  cfg.boxMax = new THREE.Vector3(Math.max(a.x, b.x), cfg.box[1][2], Math.max(a.z, b.z));
+  cfg.probePos = B(...cfg.probe); cfg.centerV = B(cfg.center[0], cfg.center[1], 0);
+}
+const rooms = {};          // runtime state per room
+let R = null;              // the active room
 
 // ------------------------------------------------------------------ loading UI
 const ldFill = document.getElementById('ld-fill'), ldText = document.getElementById('ld-text');
 const manager = new THREE.LoadingManager();
-manager.onProgress = (url, a, b) => { ldFill.style.width = `${Math.round((a / b) * 100)}%`; ldText.textContent = `Loading ${a} of ${b}`; };
+let progress = [0, 1];
+manager.onProgress = (url, a, b) => { progress = [a, b]; ldFill.style.width = `${Math.round((a / b) * 100)}%`; ldText.textContent = `Loading ${a} of ${b}`; };
+// resolves once every queued file (scenes, lightmaps, textures) has arrived: the probes must not capture a half-loaded room
+const whenIdle = () => new Promise((res) => { const t = () => (progress[0] >= progress[1] ? res() : setTimeout(t, 50)); t(); });
 const texLoader = new THREE.TextureLoader(manager);
 
 function loadTex(name, { srgb = true, size = 1, repeat = true, rot = 0 } = {}) {
@@ -57,9 +111,10 @@ function loadTex(name, { srgb = true, size = 1, repeat = true, rot = 0 } = {}) {
 }
 
 // ------------------------------------------------------------------ shader patches
-// 1) box-projected reflections so window/cabinet reflections line up with the room
+// 1) box-projected reflections so window/cabinet reflections line up with the room (box = the active room)
 // 2) lightmapped surfaces take diffuse light only from the baked lightmap (not the probe)
-const boxUniforms = { uBoxMin: { value: BOX_MIN }, uBoxMax: { value: BOX_MAX }, uProbePos: { value: PROBE_POS } };
+const boxUniforms = { uBoxMin: { value: ROOMS.kitchen.boxMin }, uBoxMax: { value: ROOMS.kitchen.boxMax }, uProbePos: { value: ROOMS.kitchen.probePos } };
+function setBox(cfg) { boxUniforms.uBoxMin.value = cfg.boxMin; boxUniforms.uBoxMax.value = cfg.boxMax; boxUniforms.uProbePos.value = cfg.probePos; }
 function patch(mat, { lightmapped = false, boxProject = true } = {}) {
   mat.onBeforeCompile = (sh) => {
     if (boxProject) {
@@ -85,27 +140,50 @@ function patch(mat, { lightmapped = false, boxProject = true } = {}) {
   return mat;
 }
 
-// ------------------------------------------------------------------ procedural tile texture (vertical stack 75 x 300)
-function tileTextures() {
-  const W = 1024, cols = 8, rows = 2;  // 0.6m x 0.6m
-  const c = document.createElement('canvas'); c.width = c.height = W;
-  const g = c.getContext('2d');
-  g.fillStyle = '#d9d7d2'; g.fillRect(0, 0, W, W);
-  const tw = W / cols, th = W / rows, gr = 3;
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const v = 243 + Math.round(Math.random() * 6 - 3);
-    g.fillStyle = `rgb(${v},${v},${v - 2})`;
-    g.fillRect(i * tw + gr, j * th + gr, tw - 2 * gr, th - 2 * gr);
+// ------------------------------------------------------------------ procedural textures
+function canvasTex(c, size, srgb) {
+  const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / size, 1 / size); t.anisotropy = Math.min(8, maxAniso);
+  return t;
+}
+// rectangular tiles with grout; rows of w x h (metres) over a size x size tile, offset = fraction of w shifted per row
+function tileSet({ size, w, h, offset = 0, grout = 0.002, base, vary = 4, groutCol, nrm = 0.6 }) {
+  const W = 1024, px = W / size;
+  const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
+  const n = document.createElement('canvas'); n.width = n.height = W; const k = n.getContext('2d');
+  g.fillStyle = groutCol; g.fillRect(0, 0, W, W);
+  k.fillStyle = 'rgb(128,128,255)'; k.fillRect(0, 0, W, W);
+  const gp = Math.max(1.5, grout * px), rows = Math.round(size / h), cols = Math.round(size / w) + 1;
+  const [r0, g0, b0] = base;
+  for (let j = 0; j < rows; j++) {
+    const off = ((j * offset) % 1) * w;
+    for (let i = -1; i < cols; i++) {
+      const x = (i * w + off) * px, y = j * h * px, tw = w * px, th = h * px;
+      const v = Math.round(Math.random() * vary * 2 - vary);
+      g.fillStyle = `rgb(${r0 + v},${g0 + v},${b0 + v})`;
+      g.fillRect(x + gp / 2, y + gp / 2, tw - gp, th - gp);
+      // bevelled edges in the normal map so grout lines catch the reflections
+      k.fillStyle = `rgb(${128 - 40 * nrm},128,230)`; k.fillRect(x - gp / 2, y, gp, th);
+      k.fillStyle = `rgb(${128 + 40 * nrm},128,230)`; k.fillRect(x + tw - gp / 2, y, gp, th);
+      k.fillStyle = `rgb(128,${128 + 40 * nrm},230)`; k.fillRect(x, y - gp / 2, tw, gp);
+      k.fillStyle = `rgb(128,${128 - 40 * nrm},230)`; k.fillRect(x, y + th - gp / 2, tw, gp);
+    }
   }
-  const n = document.createElement('canvas'); n.width = n.height = W;
-  const h = n.getContext('2d');
-  h.fillStyle = 'rgb(128,128,255)'; h.fillRect(0, 0, W, W);
-  for (let i = 0; i <= cols; i++) { h.fillStyle = 'rgb(90,128,230)'; h.fillRect(i * tw - gr, 0, gr, W); h.fillStyle = 'rgb(166,128,230)'; h.fillRect(i * tw, 0, gr, W); }
-  for (let j = 0; j <= rows; j++) { h.fillStyle = 'rgb(128,166,230)'; h.fillRect(0, j * th - gr, W, gr); h.fillStyle = 'rgb(128,90,230)'; h.fillRect(0, j * th, W, gr); }
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-  const nrm = new THREE.CanvasTexture(n);
-  for (const t of [map, nrm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 0.6, 1 / 0.6); t.anisotropy = Math.min(8, maxAniso); }
-  return { map, nrm };
+  return { map: canvasTex(c, size, true), nrm: canvasTex(n, size, false) };
+}
+const kitchenTiles = tileSet({ size: 0.6, w: 0.075, h: 0.3, base: [243, 243, 241], vary: 3, groutCol: '#d9d7d2' });   // vertical stack 75 x 300
+const wallTiles = tileSet({ size: 1.2, w: 0.6, h: 0.2, offset: 0.5, base: [244, 244, 241], vary: 2, groutCol: '#dcdbd7' });   // white 600 x 200, half bond
+const mosaic = tileSet({ size: 0.3, w: 0.02, h: 0.15, base: [140, 141, 137], vary: 9, groutCol: '#8f908c', grout: 0.0025, nrm: 0.9 });   // grey finger mosaic
+function frostedTexture() {
+  const W = 256; const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
+  g.fillStyle = '#e9ecec'; g.fillRect(0, 0, W, W);
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * W, y = Math.random() * W, r = 4 + Math.random() * 10;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); const v = Math.random() < 0.5 ? 255 : 205;
+    gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  return canvasTex(c, 0.12, true);
 }
 
 function brickTexture() {
@@ -127,7 +205,6 @@ function brickTexture() {
 }
 // ------------------------------------------------------------------ base materials
 const std = (o) => new THREE.MeshStandardMaterial(o);
-const tiles = tileTextures();
 const BASE = {
   M_Wall: std({ color: '#f3f1ec', roughness: 0.92 }),
   M_Ceiling: std({ color: '#f6f5f2', roughness: 0.95 }),
@@ -142,7 +219,7 @@ const BASE = {
   M_CabShadow: std({ color: '#4d4b48', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }),
   M_Kick: std({ color: '#2a2928', roughness: 0.6 }),
   M_Bench: std({ color: '#ffffff', roughness: 0.12 }),
-  M_Tile: std({ map: tiles.map, normalMap: tiles.nrm, roughness: 0.1, normalScale: new THREE.Vector2(0.5, 0.5) }),
+  M_Tile: std({ map: kitchenTiles.map, normalMap: kitchenTiles.nrm, roughness: 0.1, normalScale: new THREE.Vector2(0.5, 0.5) }),
   M_Brass: std({ color: '#d2ae6d', metalness: 1, roughness: 0.32 }),
   M_Steel: std({ color: '#c9c9c9', metalness: 1, roughness: 0.28 }),
   M_BlackGlass: std({ color: '#0a0a0b', roughness: 0.04 }),
@@ -168,17 +245,30 @@ const BASE = {
   M_Soil: std({ color: '#ffffff', map: loadTex('grass_c.webp', { size: 2.5 }), roughness: 1.0 }),
   M_Carpet: std({ color: '#ffffff', map: loadTex('carpet_c.webp', { size: 0.6 }), normalMap: loadTex('rug_n.webp', { srgb: false, size: 0.6 }), roughness: 1.0, normalScale: new THREE.Vector2(0.6, 0.6) }),
   M_Glass: new THREE.MeshStandardMaterial({ color: '#000000', roughness: 0.02, metalness: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+  // bath / laundry (finishes matched to the existing bathroom)
+  M_WallTile: std({ map: wallTiles.map, normalMap: wallTiles.nrm, roughness: 0.12, normalScale: new THREE.Vector2(0.4, 0.4) }),
+  M_Mosaic: std({ map: mosaic.map, normalMap: mosaic.nrm, roughness: 0.16, normalScale: new THREE.Vector2(0.7, 0.7) }),
+  M_StoneFloor: std({ color: '#ffffff', map: loadTex('stonefloor_c.webp', { size: 1.2 }), roughness: 0.32 }),
+  M_GreyStone: std({ color: '#ffffff', map: loadTex('stone_c.webp', { size: 1.4 }), roughness: 0.18 }),
+  M_Vanity: std({ color: '#ffffff', map: loadTex('vanity_c.webp', { size: 1.0 }), roughness: 0.45 }),
+  M_Ceramic: std({ color: '#f8f8f6', roughness: 0.07 }),
+  M_Appliance: std({ color: '#f4f4f2', roughness: 0.22 }),
+  M_Mirror: std({ color: '#e8eaeb', metalness: 1, roughness: 0.02 }),
+  M_Frosted: std({ color: '#ffffff', emissive: '#ffffff', emissiveMap: frostedTexture(), emissiveIntensity: 0.33, roughness: 0.35 }),
+  M_DownlightOn: std({ color: '#ffffff', emissive: '#fff3df', emissiveIntensity: 0.7, roughness: 0.5 }),
 };
 BASE.M_Glass.envMapIntensity = 1.0;
 // on baked (lightmapped) surfaces the probe only adds reflections: keep them subtle on matte paint & fabric
-const SPEC_SCALE = { M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4 };
+const SPEC_SCALE = { M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
+  M_WallTile: 0.6, M_Mosaic: 0.5, M_StoneFloor: 0.35, M_GreyStone: 0.5, M_Vanity: 0.3 };
+const PROBE_LIT = new Set(['M_Carpet']);   // lightmapped groups, but lit by the reflection probe instead (islands too small to bake cleanly)
 
-// all instantiated copies per base name (lightmap variants), so colour swaps hit every copy
+// all instantiated copies per base name (per room and lightmap group), so colour swaps hit every copy
 const COPIES = {};
-function materialFor(name, lmgroup, lmTex, lmScale, exterior) {
+function materialFor(room, name, lmgroup, lmTex, lmScale, exterior) {
   const base = BASE[name];
   if (!base) return null;
-  const key = `${name}|${lmTex ? lmgroup : ''}|${exterior ? 'x' : ''}`;
+  const key = `${room}|${name}|${lmTex ? lmgroup : ''}|${exterior ? 'x' : ''}`;
   if (COPIES[key]) return COPIES[key];
   const m = base.clone();
   if (lmTex) {
@@ -187,25 +277,27 @@ function materialFor(name, lmgroup, lmTex, lmScale, exterior) {
   }
   if (name !== 'M_Glass') patch(m, { lightmapped: !!lmTex, boxProject: !exterior });
   if (exterior) { m.envMapIntensity = EXT_ENV; if (gardenEnv) m.envMap = gardenEnv; }
-  m.userData.base = name; m.userData.exterior = exterior;
+  m.userData.base = name; m.userData.exterior = exterior; m.userData.room = room;
   COPIES[key] = m;
   return m;
 }
-const PROBE_LIT = new Set(['M_Carpet']);   // lightmapped groups, but lit by the reflection probe instead
-const copiesOf = (name) => Object.values(COPIES).filter((m) => m.userData.base === name);
+const copiesOf = (name, room) => Object.values(COPIES).filter((m) => m.userData.base === name && (!room || m.userData.room === room));
 
 // ------------------------------------------------------------------ lightmaps
-const lmMeta = Object.values(LMMETA)[0] || {};
-const LMTEX = {};
-for (const [path, url] of Object.entries(LM)) {
-  const g = path.split('/').pop().replace('.webp', '');
-  const t = texLoader.load(url, invalidate);
-  t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.channel = 1;
-  // no mipmaps: lower mip levels blend neighbouring lightmap islands into thin faces (cornices, stair edges)
-  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
-  LMTEX[g] = t;
+function loadLightmaps(urls) {
+  const out = {};
+  for (const [path, url] of Object.entries(urls)) {
+    const g = path.split('/').pop().replace('.webp', '');
+    const t = texLoader.load(url, invalidate);
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.channel = 1;
+    // no mipmaps: lower mip levels blend neighbouring lightmap islands into thin faces (cornices, stair edges)
+    t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+    out[g] = t;
+  }
+  return out;
 }
-const HAVE_LM = Object.keys(LMTEX).length > 0;
+const LMTEX = { kitchen: loadLightmaps(LM), laundry: loadLightmaps(LLM) };   // queued now, with everything else
+const HAVE_LM = Object.keys(LM).length > 0;
 if (!HAVE_LM) {
   scene.add(new THREE.HemisphereLight('#ffffff', '#b8a58c', 2.2));
   const d = new THREE.DirectionalLight('#fff6ea', 1.6); d.position.set(-6, 9, 3); scene.add(d);
@@ -224,104 +316,126 @@ const envSmall = texLoader.load(tex('garden_env.webp'), () => {
 envSmall.colorSpace = THREE.SRGBColorSpace;
 let gardenEnv = null;
 let skybox = null;
-const HDRI_ROT = (lmMeta.hdri_u !== undefined) ? lmMeta.hdri_u : 0.4265;
-const EXPOSURE_EYE = HAVE_LM ? 4.3 : 1.0;
-const EXPOSURE_DOLL = HAVE_LM ? 3.4 : 1.0;
-const EXPOSURE_DECK = HAVE_LM ? 2.3 : 1.0;
-const viewExposure = (n) => n === 'dollhouse' ? EXPOSURE_DOLL : (n === 'deck' ? EXPOSURE_DECK : EXPOSURE_EYE);
+const HDRI_ROT = (ROOMS.kitchen.meta.hdri_u !== undefined) ? ROOMS.kitchen.meta.hdri_u : 0.4265;
+const EXPOSURE_EYE = ROOMS.kitchen.exposure.eye;
+const viewExposure = (n) => {
+  if (!HAVE_LM) return 1.0;
+  const e = R.cfg.exposure;
+  return n === 'dollhouse' ? e.doll : (n === 'deck' && e.deck ? e.deck : e.eye);
+};
 const EXT_ENV = 1.6 / EXPOSURE_EYE;
+// self-lit bits of the bath / laundry, scaled to its exposure so they read as bright, not blown out
+BASE.M_Frosted.emissiveIntensity = 0.85 / ROOMS.laundry.exposure.eye;
+BASE.M_DownlightOn.emissiveIntensity = 2.2 / ROOMS.laundry.exposure.eye;
 
-// ------------------------------------------------------------------ load scene
-const groups = { N: [], S: [], W: [], E: [], CEIL: [], ROOF: [], FLOOR: [], EXTERIOR: [] };
-const floorMeshes = [];
+// ------------------------------------------------------------------ load both scenes
 const gltfLoader = new GLTFLoader(manager);
 gltfLoader.setMeshoptDecoder(MeshoptDecoder);
-gltfLoader.load(sceneUrl, (gltf) => {
-  const root = gltf.scene;
-  for (const node of root.children) {
+function setupRoom(key, gltf) {
+  const cfg = ROOMS[key];
+  const r = { key, cfg, root: gltf.scene, groups: { N: [], S: [], W: [], E: [], CEIL: [], ROOF: [] }, floorMeshes: [], probeEnv: null, markers: [], lm: LMTEX[key] };
+  for (const node of r.root.children) {
     const n = node.name;
-    let lmgroup = (node.userData && node.userData.lmgroup) || 'NOLM';
-    const exterior = n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset');
-    if (n.startsWith('W_N_')) groups.N.push(node);
-    else if (n.startsWith('W_S_')) groups.S.push(node);
-    else if (n.startsWith('W_W_')) groups.W.push(node);
-    else if (n.startsWith('W_E')) groups.E.push(node);
-    else if (n.startsWith('LIV_')) groups.E.push(node);
-    else if (n.startsWith('CEIL_')) groups.CEIL.push(node);
-    else if (n.startsWith('ROOF_')) groups.ROOF.push(node);
-    if (n.startsWith('FLOOR_') || n.startsWith('LIV_floor')) floorMeshes.push(node);
+    const lmgroup = (node.userData && node.userData.lmgroup) || 'NOLM';
+    const exterior = key === 'kitchen' && (n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset'));
+    if (n.startsWith('W_N_')) r.groups.N.push(node);
+    else if (n.startsWith('W_S_')) r.groups.S.push(node);
+    else if (n.startsWith('W_W_')) r.groups.W.push(node);
+    else if (n.startsWith('W_E')) r.groups.E.push(node);
+    else if (n.startsWith('LIV_')) r.groups.E.push(node);
+    else if (n.startsWith('CEIL_')) r.groups.CEIL.push(node);
+    else if (n.startsWith('ROOF_')) r.groups.ROOF.push(node);
+    if (n.startsWith('FLOOR_') || n.startsWith('LIV_floor')) r.floorMeshes.push(node);
     node.traverse((o) => {
       if (!o.isMesh) return;
       let mname = o.material && o.material.name;
       // "__thin" primitives: surfaces too narrow for a clean lightmap -> lit by the reflection probe instead
       const thin = !!(mname && mname.endsWith('__thin'));
       if (thin) mname = mname.slice(0, -6);
-      // the stair carpet's lightmap islands are too small to bake cleanly (they streak): light it from the probe
-      const lmTex = !thin && !PROBE_LIT.has(mname) && LMTEX[lmgroup] && o.geometry.attributes.uv1 ? LMTEX[lmgroup] : null;
-      const m = materialFor(mname, lmgroup, lmTex, lmMeta[lmgroup] || 1, exterior);
+      const lmTex = !thin && !PROBE_LIT.has(mname) && r.lm[lmgroup] && o.geometry.attributes.uv1 ? r.lm[lmgroup] : null;
+      const m = materialFor(key, mname, lmgroup, lmTex, cfg.meta[lmgroup] || 1, exterior);
       if (m) o.material = m;
       else {   // Poly Haven props keep their own PBR materials
         const pm = o.material;
-        if (!pm.userData.patched) { patch(pm, { lightmapped: false, boxProject: !exterior }); pm.userData.patched = true; pm.userData.exterior = exterior; pm.userData.base = 'PH'; COPIES['PH|' + pm.uuid] = pm; if (exterior && gardenEnv) pm.envMap = gardenEnv; }
+        if (!pm.userData.patched) { patch(pm, { lightmapped: false, boxProject: !exterior }); pm.userData.patched = true; pm.userData.exterior = exterior; pm.userData.base = 'PH'; pm.userData.room = key; COPIES['PH|' + pm.uuid] = pm; if (exterior && gardenEnv) pm.envMap = gardenEnv; }
         if (pm.map) pm.map.anisotropy = Math.min(8, maxAniso);
       }
       if (mname === 'M_Glass') o.renderOrder = 10;
     });
   }
-  scene.add(root);
+  if (cfg.tweak) cfg.tweak();
+  scene.add(r.root);
+  r.dims = buildDims(cfg.dims);
+  r.markers = cfg.spots.slice(1).map(([name, label], i) => {
+    const el = document.createElement('button'); el.className = 'marker'; el.textContent = i + 1; el.title = label;
+    el.onclick = () => setView(name); document.getElementById('app').appendChild(el);
+    const p = cfg.views[name].pos.clone(); p.y = 0.02;
+    return { el, p };
+  });
+  rooms[key] = r;
+}
+const loadGLB = (url) => new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
+Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl)]).then(async ([k, l]) => {
+  setupRoom('kitchen', k);
+  setupRoom('laundry', l);
   skybox = new GroundedSkybox(bgTex, 2.2, 90);
   skybox.position.y = -0.35 + 2.2;
   skybox.rotation.y = -(HDRI_ROT - 0.5) * Math.PI * 2 + Math.PI;
   skybox.visible = false;
   skybox.material.color.setScalar(1.7 / EXPOSURE_EYE);
   scene.add(skybox);
-  applyState(readHash());
-  updateProbe();
-  setView(state.view || 'dollhouse', true);
+  R = rooms.kitchen;
+  const h = readHash();
+  applyState({ view: h.view }, false);
+  await whenIdle();
+  updateProbe('laundry'); updateProbe('kitchen');
+  setRoom(h.room || 'kitchen', h.view);
   document.getElementById('loading').classList.add('done');
   invalidate();
 });
 
-// ------------------------------------------------------------------ reflection probe (box projected)
+// ------------------------------------------------------------------ reflection probes (box projected, one per room)
 const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 const cubeCam = new THREE.CubeCamera(0.05, 60, cubeRT);
-cubeCam.position.copy(PROBE_POS);
 const pmrem = new THREE.PMREMGenerator(renderer);
-let probeEnv = null;
-function updateProbe() {
-  const vis = saveVisibility(); showAll(true);
-  const dimsWas = dimRoot.visible; dimRoot.visible = false;
-  const bg = scene.background; scene.background = new THREE.Color('#dfe6e2');
-  if (skybox) skybox.visible = true;
+function updateProbe(key = R && R.key) {
+  const r = rooms[key]; if (!r) return;
+  const vis = new Map(); for (const k in rooms) vis.set(rooms[k].root, rooms[k].root.visible);
+  for (const k in rooms) { rooms[k].root.visible = k === key; rooms[k].dims.root.visible = false; }
+  const wallVis = saveVisibility(r); showAll(r, true);
+  const bg = scene.background; scene.background = new THREE.Color(r.cfg.sky ? '#dfe6e2' : '#e9e7e3');
+  const skyWas = skybox && skybox.visible; if (skybox) skybox.visible = r.cfg.sky;
+  setBox(r.cfg); cubeCam.position.copy(r.cfg.probePos);
   for (let pass = 0; pass < 2; pass++) {
     cubeCam.update(renderer, scene);
     const rt = pmrem.fromCubemap(cubeRT.texture);
-    if (probeEnv) probeEnv.dispose();
-    probeEnv = rt;
-    for (const m of Object.values(COPIES)) if (!m.userData.exterior) { m.envMap = probeEnv.texture; m.needsUpdate = true; }
+    if (r.probeEnv) r.probeEnv.dispose();
+    r.probeEnv = rt;
+    for (const m of Object.values(COPIES)) if (m.userData.room === key && !m.userData.exterior) { m.envMap = rt.texture; m.needsUpdate = true; }
   }
-  scene.background = bg; restoreVisibility(vis); dimRoot.visible = dimsWas;
-  if (state.view === 'deck') setGlassFor(true);
+  scene.background = bg; restoreVisibility(r, wallVis); if (skybox) skybox.visible = skyWas;
+  for (const [o, v] of vis) o.visible = v;
+  if (R) { setBox(R.cfg); updateDimVisibility(); }
+  if (R && R.key === 'kitchen' && state.view === 'deck') setGlassFor(true);
   invalidate();
 }
 let probeTimer = null;
-const scheduleProbe = () => { clearTimeout(probeTimer); probeTimer = setTimeout(updateProbe, 60); };
+const scheduleProbe = () => { clearTimeout(probeTimer); probeTimer = setTimeout(() => updateProbe(), 60); };
 
 // ------------------------------------------------------------------ visibility helpers / cutaway
 const WALL_NORMALS = { N: new THREE.Vector3(0, 0, -1), S: new THREE.Vector3(0, 0, 1), W: new THREE.Vector3(-1, 0, 0), E: new THREE.Vector3(1, 0, 0) };
-function saveVisibility() { const v = new Map(); for (const k in groups) for (const o of groups[k]) v.set(o, o.visible); v.set('sky', skybox && skybox.visible); return v; }
-function restoreVisibility(v) { for (const [o, vis] of v) { if (o === 'sky') { if (skybox) skybox.visible = vis; } else o.visible = vis; } }
-function showAll(eye) { for (const k in groups) for (const o of groups[k]) o.visible = true; if (!eye) { for (const o of groups.CEIL) o.visible = false; for (const o of groups.ROOF) o.visible = false; } }
-const roomCenter = B(4.1, 4.5, 0);
+function saveVisibility(r) { const v = new Map(); for (const k in r.groups) for (const o of r.groups[k]) v.set(o, o.visible); return v; }
+function restoreVisibility(r, v) { for (const [o, vis] of v) o.visible = vis; }
+function showAll(r, eye) { for (const k in r.groups) for (const o of r.groups[k]) o.visible = true; if (!eye) { for (const o of r.groups.CEIL) o.visible = false; for (const o of r.groups.ROOF) o.visible = false; } }
 function updateCutaway() {
-  if (mode !== 'doll') return;
-  const d = camera.position.clone().sub(roomCenter); d.y = 0; d.normalize();
+  if (mode !== 'doll' || !R) return;
+  const d = camera.position.clone().sub(R.cfg.centerV); d.y = 0; d.normalize();
   for (const k of ['N', 'S', 'W', 'E']) {
     const hide = d.dot(WALL_NORMALS[k]) > 0.18;
-    for (const o of groups[k]) o.visible = !hide;
+    for (const o of R.groups[k]) o.visible = !hide;
   }
-  for (const o of groups.CEIL) o.visible = false;
-  for (const o of groups.ROOF) o.visible = false;
+  for (const o of R.groups.CEIL) o.visible = false;
+  for (const o of R.groups.ROOF) o.visible = false;
 }
 
 // ------------------------------------------------------------------ cameras: dollhouse orbit + eye-level look-around
@@ -330,21 +444,12 @@ controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.minDistance = 7; controls.maxDistance = 24;
 controls.minPolarAngle = 0.12 * Math.PI; controls.maxPolarAngle = 0.43 * Math.PI;
 controls.enablePan = false;
-controls.target.copy(B(4.0, 4.4, 0.4));
+controls.target.copy(ROOMS.kitchen.views.dollhouse.target);
 controls.addEventListener('change', () => { updateCutaway(); invalidate(); });
 controls.autoRotate = true; controls.autoRotateSpeed = 0.6;
 controls.addEventListener('start', () => { controls.autoRotate = false; });
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, () => { controls.autoRotate = false; }, { once: true, passive: true });
 
-const VIEWS = {
-  dollhouse: { pos: B(-4.2, -5.6, 10.8), target: B(4.0, 4.4, 0.4), fov: 45 },
-  enter: { pos: B(7.95, 4.92, 1.62), target: B(2.6, 3.4, 1.2), fov: 64 },
-  sink: { pos: B(5.62, 1.02, 1.62), target: B(0.6, 5.0, 1.2), fov: 62 },
-  stool: { pos: B(4.51, 2.86, 1.24), target: B(5.9, 0.0, 1.32), fov: 64 },
-  dining: { pos: B(1.2, 4.05, 1.6), target: B(5.6, 0.9, 0.95), fov: 62 },
-  sofa: { pos: B(5.86, 6.85, 1.12), target: B(1.6, 2.3, 1.0), fov: 64 },
-  deck: { pos: B(-2.05, 5.7, 1.62), target: B(6.0, 3.0, 1.1), fov: 62 },
-};
 let mode = 'doll';
 let eye = { yaw: 0, pitch: 0 };
 let tween = null;
@@ -363,15 +468,16 @@ const IS_SMALL = () => Math.min(window.innerWidth, window.innerHeight) < 600 || 
 // a portrait / narrow screen needs the dollhouse camera further back to fit the whole room
 function dollFit() { return Math.max(1, Math.min(2.3, Math.pow(1.5 / Math.max(0.3, camera.aspect), 0.8))); }
 function dollView() {
-  const v = VIEWS.dollhouse, k = dollFit();
-  controls.maxDistance = 24 * k;
+  const v = R.cfg.views.dollhouse, k = dollFit();
+  controls.maxDistance = R.cfg.orbit.max * k;
   return { pos: v.target.clone().add(v.pos.clone().sub(v.target).multiplyScalar(k)), target: v.target, fov: v.fov };
 }
 function setView(name, instant = false) {
-  const v = name === 'dollhouse' ? dollView() : VIEWS[name]; if (!v) return;
+  if (!R) return;
+  const v = name === 'dollhouse' ? dollView() : R.cfg.views[name]; if (!v) return;
   if (IS_SMALL() && !instant) document.getElementById('views').classList.add('min');
   state.view = name; writeHash();
-  document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('#viewlist button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   document.getElementById('hint').style.opacity = name === 'dollhouse' ? 0 : 1;
   const fromPos = camera.position.clone(), fromQ = camera.quaternion.clone(), fromFov = camera.fov;
   let toQ;
@@ -383,18 +489,15 @@ function setView(name, instant = false) {
     toQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(eye.pitch, eye.yaw, 0, 'YXZ'));
   }
   controls.enabled = false;
-  if (name !== 'dollhouse') { mode = 'eye'; showAll(true); scene.background = DOLL_BG; if (skybox) skybox.visible = true; }
+  if (name !== 'dollhouse') { mode = 'eye'; showAll(R, true); scene.background = DOLL_BG; if (skybox) skybox.visible = R.cfg.sky; }
   if (instant) {
     camera.position.copy(v.pos); camera.quaternion.copy(toQ); camera.fov = v.fov; camera.updateProjectionMatrix();
     finishView(name, v); return;
   }
   const dur = 1500, t0 = performance.now(); const fromExp = renderer.toneMappingExposure;
-  // swing through a point above the room when moving between eye-level spots
-  const mid = fromPos.clone().lerp(v.pos, 0.5);
-  const lift = (name === 'dollhouse' || mode === 'doll') ? 0 : 0.0;
   tween = (now) => {
     const t = Math.min(1, (now - t0) / dur), k = ease(t);
-    camera.position.lerpVectors(fromPos, v.pos, k); camera.position.y += Math.sin(Math.PI * k) * lift;
+    camera.position.lerpVectors(fromPos, v.pos, k);
     camera.quaternion.slerpQuaternions(fromQ, toQ, k);
     camera.fov = fromFov + (v.fov - fromFov) * k; camera.updateProjectionMatrix();
     renderer.toneMappingExposure = fromExp + (viewExposure(name) - fromExp) * k;
@@ -403,21 +506,48 @@ function setView(name, instant = false) {
   };
 }
 function setGlassFor(outside) {
-  for (const m of copiesOf('M_Glass')) {
-    m.envMap = outside ? gardenEnv : (probeEnv && probeEnv.texture); m.envMapIntensity = outside ? 0.22 : 1.0; m.needsUpdate = true;
+  for (const m of copiesOf('M_Glass', 'kitchen')) {
+    m.envMap = outside ? gardenEnv : (rooms.kitchen && rooms.kitchen.probeEnv && rooms.kitchen.probeEnv.texture); m.envMapIntensity = outside ? 0.22 : 1.0; m.needsUpdate = true;
   }
 }
 function finishView(name, v) {
   renderer.toneMappingExposure = viewExposure(name);
-  setGlassFor(name === 'deck');
+  setGlassFor(R.key === 'kitchen' && name === 'deck');
   if (name === 'dollhouse') {
     mode = 'doll'; controls.target.copy(v.target); controls.enabled = true; controls.update();
     if (skybox) skybox.visible = false; scene.background = DOLL_BG; updateCutaway();
   } else {
-    mode = 'eye'; showAll(true); if (skybox) skybox.visible = true;
+    mode = 'eye'; showAll(R, true); if (skybox) skybox.visible = R.cfg.sky;
   }
   invalidate();
 }
+
+// ------------------------------------------------------------------ room switching + menu
+const viewlist = document.getElementById('viewlist');
+function setRoom(key, view) {
+  if (!rooms[key]) key = 'kitchen';
+  tween = null;
+  R = rooms[key]; state.room = key;
+  for (const k in rooms) rooms[k].root.visible = k === key;
+  setBox(R.cfg);
+  const o = R.cfg.orbit;
+  controls.minDistance = o.min; controls.maxDistance = o.max;
+  controls.minPolarAngle = o.minPolar * Math.PI; controls.maxPolarAngle = o.maxPolar * Math.PI;
+  document.querySelector('#title .t1').innerHTML = R.cfg.title;
+  document.querySelector('#title .t2').innerHTML = R.cfg.sub;
+  document.querySelectorAll('#rooms button').forEach((b) => b.classList.toggle('active', b.dataset.room === key));
+  viewlist.innerHTML = '';
+  R.cfg.spots.forEach(([name, label], i) => {
+    const b = document.createElement('button'); b.dataset.view = name;
+    b.innerHTML = `<span class="ic">${i === 0 ? '⌂' : i}</span>${label}`;
+    b.addEventListener('click', () => setView(name));
+    viewlist.appendChild(b);
+  });
+  for (const k in rooms) for (const m of rooms[k].markers) m.el.style.display = 'none';
+  setView(R.cfg.views[view] ? view : 'dollhouse', true);
+  updateDimVisibility();
+}
+document.querySelectorAll('#rooms button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); if (!R || b.dataset.room !== R.key) setRoom(b.dataset.room); }));
 
 // eye level: drag to look, wheel / pinch to zoom, double-click (mouse) or tap (touch) the floor to walk there
 let dragging = false, lastX = 0, lastY = 0, pinchD = 0, tapStart = null;
@@ -456,16 +586,17 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 const ray = new THREE.Raycaster();
 function walkTo(cx, cy) {
-  if (mode !== 'eye' || tween) return;
+  if (mode !== 'eye' || tween || !R) return;
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
-  const hits = ray.intersectObjects(floorMeshes, true);
+  const hits = ray.intersectObjects(R.floorMeshes, true);
   if (!hits.length) return;
   const p = hits[0].point; const to = new THREE.Vector3(p.x, camera.position.y, p.z);
-  to.x = Math.max(0.35, Math.min(7.8, to.x)); to.z = Math.min(-0.35, Math.max(-8.7, to.z));
+  const [x0, x1, y0, y1] = R.cfg.walk;
+  to.x = Math.max(x0, Math.min(x1, to.x)); to.z = Math.min(-y0, Math.max(-y1, to.z));
   const from = camera.position.clone(), t0 = performance.now();
   tween = (now) => { const t = Math.min(1, (now - t0) / 900); camera.position.lerpVectors(from, to, ease(t)); if (t >= 1) tween = null; };
-  document.querySelectorAll('#views button').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('#viewlist button').forEach((b) => b.classList.remove('active'));
 }
 canvas.addEventListener('dblclick', (e) => walkTo(e.clientX, e.clientY));
 // touch-friendly wording, and the menu starts tucked away on small screens
@@ -476,14 +607,14 @@ if (IS_SMALL()) document.getElementById('views').classList.add('min');
   new MutationObserver(sync).observe(vw, { attributes: true, attributeFilter: ['class'] }); sync(); }
 let hintFaded = false;
 function fadeHint() { if (hintFaded) return; hintFaded = true; setTimeout(() => (document.getElementById('hint').style.opacity = 0), 1500); }
-document.querySelectorAll('#views button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 window.addEventListener('keydown', (e) => {
-  const keys = ['dollhouse', 'enter', 'sink', 'stool', 'dining', 'sofa', 'deck'];
-  const i = '0123456'.indexOf(e.key); if (i >= 0) setView(keys[i]);
+  if (!R) return;
+  const i = '0123456789'.indexOf(e.key);
+  if (i >= 0 && i < R.cfg.spots.length) setView(R.cfg.spots[i][0]);
 });
 
 // ------------------------------------------------------------------ finishes
-const state = { cab: 1, isl: -1, bench: 0, view: 'dollhouse' };
+const state = { cab: 1, isl: -1, bench: 0, view: 'dollhouse', room: 'kitchen' };
 const benchTex = {};
 function getBenchTex(opt) {
   if (!opt.tex) return null;
@@ -513,13 +644,14 @@ function setBench(idx) {
     m.roughness = opt.rough; m.metalness = opt.metal || 0; m.needsUpdate = true;
   }
 }
-function applyState(s) {
+function applyState(s, probe = true) {
   // finishes are fixed to the chosen defaults (soft grey cabinets, Carrara benchtop)
   Object.assign(state, s, { cab: 1, isl: -1, bench: 0 });
   setCabinet('cab', state.cab);
   setCabinet('isl', state.cab);
   setBench(state.bench);
-  writeHash(); scheduleProbe(); invalidate();
+  if (s.room && rooms[s.room] && R && s.room !== R.key) setRoom(s.room, s.view);
+  writeHash(); if (probe) scheduleProbe(); invalidate();
 }
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch { return true; } })();
 
@@ -549,38 +681,36 @@ if (LIVE) {
   document.addEventListener('visibilitychange', checkVersion);
   setInterval(checkVersion, 60000);
 }
+
 if (EMBEDDED) document.getElementById('btn-photo').style.display = 'none';
 function readHash() {
   if (EMBEDDED) return {};
   const p = new URLSearchParams(location.hash.slice(1)); const s = {};
-  if (p.has('view') && VIEWS[p.get('view')]) s.view = p.get('view');
+  const room = ROOMS[p.get('room')] ? p.get('room') : 'kitchen';
+  s.room = room;
+  if (p.has('view') && ROOMS[room].views[p.get('view')]) s.view = p.get('view');
   return s;
 }
 function writeHash() {
   if (EMBEDDED) return;
-  try { history.replaceState(null, '', '#' + new URLSearchParams({ view: state.view }).toString()); } catch { /* sandboxed */ }
+  const q = state.room === 'kitchen' ? { view: state.view } : { room: state.room, view: state.view };
+  try { history.replaceState(null, '', '#' + new URLSearchParams(q).toString()); } catch { /* sandboxed */ }
 }
 document.getElementById('btn-photo').onclick = () => {
   renderer.render(scene, camera);
   const a = document.createElement('a');
-  a.download = `our-new-kitchen-${state.view}.png`;
+  a.download = `our-new-${state.room === 'kitchen' ? 'kitchen' : 'bath-laundry'}-${state.view}.png`;
   a.href = renderer.domElement.toDataURL('image/png'); a.click();
 };
 document.getElementById('btn-vmin').onclick = (e) => { e.stopPropagation(); document.getElementById('views').classList.toggle('min'); };
 document.getElementById('chk-hq').onchange = (e) => { HQ = e.target.checked; setPixelRatio(); resize(); };
 
 // ------------------------------------------------------------------ numbered floor markers in the dollhouse
-const MARKERS = ['enter', 'sink', 'stool', 'dining', 'sofa', 'deck'].map((name, i) => {
-  const el = document.createElement('button'); el.className = 'marker'; el.textContent = i + 1;
-  el.title = document.querySelector(`#views button[data-view="${name}"]`).textContent.trim().replace(/^\d/, '');
-  el.onclick = () => setView(name); document.getElementById('app').appendChild(el);
-  const p = VIEWS[name].pos.clone(); p.y = 0.02;
-  return { el, p };
-});
 const _v = new THREE.Vector3();
 function placeMarkers() {
+  if (!R) return;
   const show = mode === 'doll' && !tween;
-  for (const m of MARKERS) {
+  for (const m of R.markers) {
     if (!show) { m.el.style.display = 'none'; continue; }
     _v.copy(m.p).project(camera);
     m.el.style.display = 'flex';
@@ -590,9 +720,6 @@ function placeMarkers() {
 // ------------------------------------------------------------------ measurements overlay
 const DIM_COLOR = '#1f5fbf';
 const dimMat = new LineMaterial({ color: DIM_COLOR, linewidth: 2, depthTest: true, transparent: true, opacity: 0.95 });
-const dimRoot = new THREE.Group(); dimRoot.visible = false; scene.add(dimRoot);
-const dimGroups = {};
-const labels = [];
 function labelSprite(text) {
   const fs = 26, padX = 16, h = 44;
   const c = document.createElement('canvas'); const g = c.getContext('2d');
@@ -608,27 +735,32 @@ function labelSprite(text) {
   sp.userData.aspect = w / h; sp.renderOrder = 20; sp.scale.set(0.001, 0.001, 1);
   return sp;
 }
-for (const d of DIMS) {
-  const key = d.wall || 'ALL';
-  if (!dimGroups[key]) { dimGroups[key] = { pos: [], group: new THREE.Group() }; dimRoot.add(dimGroups[key].group); }
-  const a = B(...d.a), b = B(...d.b);
-  const dir = b.clone().sub(a).normalize();
-  // tick direction: perpendicular, horizontal for horizontal dims, along x/z for vertical dims
-  let tick = d.vert ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(dir).normalize();
-  if (!d.vert && d.a[2] > 0.3 && d.a[2] < 2.0) tick = new THREE.Vector3(0, 1, 0);
-  const tl = 0.07;
-  const P = dimGroups[key].pos;
-  P.push(...a.toArray(), ...b.toArray());
-  for (const e of [a, b]) { P.push(...e.clone().addScaledVector(tick, -tl).toArray(), ...e.clone().addScaledVector(tick, tl).toArray()); }
-  const sp = labelSprite(d.t);
-  const mid = a.clone().add(b).multiplyScalar(0.5);
-  mid.y += d.a[2] < 0.1 && !d.vert ? 0.16 : (d.a[2] > 2.5 && !d.vert ? -0.13 : 0.07);
-  if (d.vert) mid.x += 0.02;
-  sp.position.copy(mid); sp.userData.anchor = mid.clone(); sp.userData.key = key; dimGroups[key].group.add(sp); labels.push(sp);
-}
-for (const k in dimGroups) {
-  const geo = new LineSegmentsGeometry(); geo.setPositions(dimGroups[k].pos);
-  const ln = new LineSegments2(geo, dimMat); ln.renderOrder = 19; dimGroups[k].group.add(ln);
+function buildDims(list) {
+  const root = new THREE.Group(); root.visible = false; scene.add(root);
+  const groups = {}, labels = [];
+  for (const d of list) {
+    const key = d.wall || 'ALL';
+    if (!groups[key]) { groups[key] = { pos: [], group: new THREE.Group() }; root.add(groups[key].group); }
+    const a = B(...d.a), b = B(...d.b);
+    const dir = b.clone().sub(a).normalize();
+    // tick direction: perpendicular, horizontal for horizontal dims, along x/z for vertical dims
+    let tick = d.vert ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+    if (!d.vert && d.a[2] > 0.3 && d.a[2] < 2.0) tick = new THREE.Vector3(0, 1, 0);
+    const tl = 0.07;
+    const P = groups[key].pos;
+    P.push(...a.toArray(), ...b.toArray());
+    for (const e of [a, b]) { P.push(...e.clone().addScaledVector(tick, -tl).toArray(), ...e.clone().addScaledVector(tick, tl).toArray()); }
+    const sp = labelSprite(d.t);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    mid.y += d.a[2] < 0.1 && !d.vert ? 0.16 : (d.a[2] > 2.5 && !d.vert ? -0.13 : 0.07);
+    if (d.vert) mid.x += 0.02;
+    sp.position.copy(mid); sp.userData.anchor = mid.clone(); sp.userData.key = key; groups[key].group.add(sp); labels.push(sp);
+  }
+  for (const k in groups) {
+    const geo = new LineSegmentsGeometry(); geo.setPositions(groups[k].pos);
+    const ln = new LineSegments2(geo, dimMat); ln.renderOrder = 19; groups[k].group.add(ln);
+  }
+  return { root, groups, labels };
 }
 let dimsOn = false;
 const _p = new THREE.Vector3(), _toCam = new THREE.Vector3();
@@ -638,9 +770,8 @@ function sizeLabels() {
   const W = canvas.clientWidth, H = canvas.clientHeight, p11 = camera.projectionMatrix.elements[5];
   const PX = 20, sy = (PX * 2) / (p11 * H);
   const placed = [];
-  for (const sp of labels) {
-    const grpVisible = dimGroups[sp.userData.key].group.visible;
-    if (!grpVisible) continue;
+  for (const sp of R.dims.labels) {
+    if (!R.dims.groups[sp.userData.key].group.visible) continue;
     const a = sp.userData.anchor;
     _toCam.copy(camera.position).sub(a); const dist = _toCam.length(); _toCam.normalize();
     sp.position.copy(a).addScaledVector(_toCam, Math.min(0.3, dist * 0.08));
@@ -657,15 +788,15 @@ function sizeLabels() {
   }
 }
 function updateDimVisibility() {
-  dimRoot.visible = dimsOn;
-  if (!dimsOn) return;
-  for (const k in dimGroups) {
+  for (const k in rooms) rooms[k].dims.root.visible = dimsOn && rooms[k] === R;
+  if (!dimsOn || !R) return;
+  for (const k in R.dims.groups) {
     let vis = true;
     if (mode === 'doll' && k !== 'ALL') {
-      const d = camera.position.clone().sub(roomCenter); d.y = 0; d.normalize();
+      const d = camera.position.clone().sub(R.cfg.centerV); d.y = 0; d.normalize();
       vis = d.dot(WALL_NORMALS[k]) <= 0.18;
     }
-    dimGroups[k].group.visible = vis;
+    R.dims.groups[k].group.visible = vis;
   }
 }
 function setDims(on) {
@@ -679,7 +810,7 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dimMat.resolution.set(w, h); invalidate();
 }
 window.addEventListener('resize', resize); resize();
-renderer.toneMappingExposure = EXPOSURE_DOLL;
+renderer.toneMappingExposure = ROOMS.kitchen.exposure.doll;
 function loop(now) {
   requestAnimationFrame(loop);
   if (tween) { tween(now); needsRender = true; }
@@ -687,9 +818,9 @@ function loop(now) {
   if (mode !== 'doll' || !controls.enabled) controls.autoRotate = false;
   if (!needsRender) return;
   needsRender = false;
-  if (dimsOn) { updateDimVisibility(); sizeLabels(); }
+  if (dimsOn && R) { updateDimVisibility(); sizeLabels(); }
   renderer.render(scene, camera);
   placeMarkers();
 }
 requestAnimationFrame(loop);
-window.__app = { setView, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims, checkVersion, BUILD };
+window.__app = { setView, setRoom, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims, checkVersion, BUILD, rooms };

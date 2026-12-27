@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Our new kitchen &amp; living room</title>
-<meta name="claude:search" content="An interactive 3D model of a planned open-plan kitchen, dining and family room renovation. Orbit a dollhouse view or jump to eye-level spots like the sink, an island stool or the sofa, and switch on labelled key measurements. Photo-real baked daylight, honey timber floorboards, a family on the sofa and a garden outside; like an architect's walkthrough." />
+<title>Our new kitchen, living room &amp; laundry</title>
+<meta name="claude:search" content="An interactive 3D model of a planned open-plan kitchen, dining and family room renovation. Orbit a dollhouse view or jump to eye-level spots like the sink, an island stool or the sofa, and switch on labelled key measurements. A toggle switches to the new bath and laundry: walk-in shower, timber vanity, stacked washer and dryer. Photo-real baked lighting, honey timber floorboards, a family on the sofa and a garden outside; like an architect's walkthrough." />
 <link rel="stylesheet" href="./src/ui.css" />
 </head>
 <body>
 <div id="app">
   <canvas id="c"></canvas>
-  <div id="loading"><div class="ld-inner"><div class="ld-title">Building your new kitchen &amp; living room…</div><div class="ld-bar"><div id="ld-fill"></div></div><div id="ld-text">Loading</div></div></div>
+  <div id="loading"><div class="ld-inner"><div class="ld-title">Building your new kitchen, living room &amp; laundry…</div><div class="ld-bar"><div id="ld-fill"></div></div><div id="ld-text">Loading</div></div></div>
 
   <header id="title">
     <div class="t1">The new kitchen &amp; family room</div>
@@ -19,13 +19,8 @@
 
   <nav id="views">
     <div class="sec hd">Look around <button id="btn-vmin" title="Minimise / show">–</button></div>
-    <button data-view="dollhouse" class="active"><span class="ic">⌂</span>Dollhouse</button>
-    <button data-view="enter"><span class="ic">1</span>Walking in</button>
-    <button data-view="sink"><span class="ic">2</span>At the sink</button>
-    <button data-view="stool"><span class="ic">3</span>Island stool</button>
-    <button data-view="dining"><span class="ic">4</span>Dining table</button>
-    <button data-view="sofa"><span class="ic">5</span>On the sofa</button>
-    <button data-view="deck"><span class="ic">6</span>From the deck</button>
+    <div id="rooms" role="tablist"><button data-room="kitchen" class="active">Kitchen &amp; family</button><button data-room="laundry">Bath &amp; laundry</button></div>
+    <div id="viewlist"></div>
     <div class="sep"></div>
     <button id="btn-dims" title="Show key measurements (M)"><span class="ic">↔</span>Measurements</button>
     <button id="btn-photo" title="Save a picture of this view"><span class="ic">↓</span>Save picture</button>

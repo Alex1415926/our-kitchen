@@ -17,6 +17,7 @@
 - **Measurements** (left-hand menu, or press M): about 40 key dimensions, including room size, openings, ceiling, island, bench depths and heights, walkways, sink, cooktop, fridge space, table, sofa and rug. Labels that would overlap hide automatically; rotate or zoom in to see more. At eye height it shows the ones near you.
 - **Keyboard:** keys 0–6 jump between views.
 - **If it feels slow:** untick "High quality" (bottom of the menu).
+- **Two rooms:** the toggle at the top of the menu switches between **Kitchen & family** and **Bath & laundry**. Each has its own dollhouse, numbered spots and measurements.
 
 ## What it's based on
 - **Layout:** the DA drawings (Romeocad, A-05 proposed ground floor plan, plus the sections and elevations).
@@ -38,5 +39,12 @@
 - **Family:** a 3 m four-seat L-shaped sofa facing the TV (the L return at the back-door end), a second sofa by the stairs with a 0.9 m walkway behind it, and a large rug. Three simple figures sit on the sofa for scale: a 1.8 m man, a 1.7 m woman and a 0.75 m baby.
 - **Floor:** honey-toned boards running north–south (from the windows on one side to the windows on the other), colour-matched to the photos of the existing floor.
 - **Lighting:** daylight simulated in Blender (Cycles) and stored in the model, so it stays smooth on an ordinary laptop. The sun is deliberately kept out of the room for now.
+
+- **Bath & laundry** (the "BATH/L'DRY" room on A-05, behind the kitchen):
+  - Finishes matched to our existing bathroom: white rectangular wall tiles to the ceiling, grey finger mosaic on the shower wall, grey stone floor and vanity top, brushed-brass tapware.
+  - Walk-in shower 1.0 m deep across the full width of the room at the window end, fixed glass both sides, brass rain head on a wall arm and a wall mixer. Frosted window.
+  - Back-to-wall toilet with a brass flush plate, a timber vanity with an undermount basin, a brass wall spout and an arched brass mirror, and a full-height broom cupboard.
+  - Washer and dryer stacked in a built-in tower, a deep stainless laundry tub, soft grey cupboards with brass handles, and overhead cupboards.
+  - The door is shown closed. The downlights are shown switched on.
 
 Furniture, styling and the garden are generic, so treat finishes as indicative only. Textures and models are CC0, from ambientCG and Poly Haven.

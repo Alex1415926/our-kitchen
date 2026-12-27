@@ -4,11 +4,11 @@
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const [inp, out, thrArg] = process.argv.slice(2);
+const [inp, out, thrArg, groupsArg] = process.argv.slice(2);
 const THR = parseFloat(thrArg || '0.13');
 const doc = await io.read(inp);
 const root = doc.getRoot();
-const GROUPS = ['LM_SHELL', 'LM_MISC', 'LM_KITCHEN', 'LM_EXT'];
+const GROUPS = groupsArg ? groupsArg.split(',') : ['LM_SHELL', 'LM_MISC', 'LM_KITCHEN', 'LM_EXT'];
 const thinMats = {};
 let moved = 0, total = 0;
 const P = [0, 0, 0].map(() => [0, 0, 0]);
