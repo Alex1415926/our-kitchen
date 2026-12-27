@@ -520,6 +520,33 @@ function applyState(s) {
   writeHash(); scheduleProbe(); invalidate();
 }
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
+// ------------------------------------------------------------------ auto-update (live site only)
+// The site publishes version.json beside the page. When it names a different build from this one, the page
+// reloads itself from a fresh URL (so no cached copy can be reused), keeping the current view in the hash.
+// Checked on load, whenever the tab comes back into view, and every minute while it is on screen.
+const BUILD = typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : null;
+const LIVE = !!BUILD && /^https?:$/.test(location.protocol) && !EMBEDDED;
+try { if (/[?&]v=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); } catch { /* sandboxed */ }
+async function checkVersion() {
+  if (!LIVE || document.hidden) return;
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const { build } = await r.json();
+    if (!build || build === BUILD) return;
+    // don't loop if the new page hasn't reached this browser yet: one attempt per build every 2 minutes
+    const last = JSON.parse(sessionStorage.getItem('reno3d-reload') || '{}');
+    if (last.build === build && Date.now() - last.t < 120000) return;
+    sessionStorage.setItem('reno3d-reload', JSON.stringify({ build, t: Date.now() }));
+    location.replace(`${location.pathname}?v=${build}${location.hash}`);
+  } catch { /* offline or blocked: keep showing this version */ }
+}
+if (LIVE) {
+  checkVersion();
+  document.addEventListener('visibilitychange', checkVersion);
+  setInterval(checkVersion, 60000);
+}
 if (EMBEDDED) document.getElementById('btn-photo').style.display = 'none';
 function readHash() {
   if (EMBEDDED) return {};
@@ -663,4 +690,4 @@ function loop(now) {
   placeMarkers();
 }
 requestAnimationFrame(loop);
-window.__app = { setView, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims };
+window.__app = { setView, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims, checkVersion, BUILD };

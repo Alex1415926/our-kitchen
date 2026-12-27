@@ -5,7 +5,7 @@ You are picking up a project built in an earlier Claude Code session. Read this 
 ## What this is
 An interactive, browser-based 3D model of the owner's planned rear extension: an open-plan kitchen, dining and family room. The owner shares it with his wife, who views it on a Windows laptop and sometimes on her phone. It is served by GitHub Pages from **`index.html` at the repository root**. That file is a single, self-contained build of about 10 MB.
 
-**Standing instruction from the owner:** he wants to iterate a lot. When a change is finished and tested, **commit it and push it straight to `main`** so the GitHub Pages site updates; he has explicitly authorised this. If a push to `main` is refused (branch protection or permissions), push a branch, open a pull request, and tell him to tap **Merge** in the GitHub app. Always tell him when the site will reflect the change (Pages takes 1–3 minutes, and a browser refresh may be needed).
+**Standing instruction from the owner:** he wants to iterate a lot. When a change is finished and tested, **commit it and push it straight to `main`** so the GitHub Pages site updates; he has explicitly authorised this. If a push to `main` is refused (branch protection or permissions), push a branch, open a pull request, and tell him to tap **Merge** in the GitHub app. Always tell him when the site will reflect the change (Pages takes 1–3 minutes). Open copies of the page reload themselves: see *Auto-update* below.
 
 ## First run in a new session (do this now)
 1. The zip is already unpacked into the repo root (that's how you're reading this). Delete `reno3d-source.zip` from the repo.
@@ -20,6 +20,7 @@ An interactive, browser-based 3D model of the owner's planned rear extension: an
 ## Repository layout
 ```
 index.html                 <- the live site (built output; GitHub Pages serves this)
+version.json               <- build id of index.html; open pages reload themselves when it changes
 HANDOFF.md, README.md, .gitignore, .nojekyll
 source/
   blender/build.py         <- builds the whole scene from the DA plan dimensions, bakes lightmaps (Cycles), exports GLB
@@ -49,6 +50,9 @@ source/
    `nohup bash -c "tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build.py -- out=/home/user/reno3d/out/final/scene.glb bake=1 furn=1" > out/bake.log 2>&1 &`
 5. Run `bash tools/finalize.sh /home/user/reno3d/out/final`. This denoises (OIDN), encodes the lightmaps, splits thin faces, optimises the GLB and builds the viewer.
 6. Run `publish_site.sh`, test, then commit and push.
+
+## Auto-update
+Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `vite.config.js`). It is compiled into the page and written to `dist/version.json`; `publish_site.sh` copies both to the repository root. On the live site the page fetches `version.json` (no-store, cache-busted) on load, when the tab becomes visible and every minute while visible. If the id differs it reloads from `?v=<id>` (a fresh URL, so no cached copy is reused), keeping the view in the hash. It never reloads more than once per build every 2 minutes, and it is off for `file://` copies and inside the artifact viewer. **Always commit `version.json` together with `index.html`.**
 
 ## Hard-won rules (don't relearn these)
 - **Bake every lightmap group in a single run, then export from that same run.** UV packing is not reliably deterministic between runs. Never pair lightmaps from one run with a GLB from another. `tools/uvcmp.mjs` can check this.
