@@ -33,7 +33,7 @@ TW, TE, TN, TS = 0.11, 0.136, 0.11, 0.28   # wall thicknesses (west, east, north
 KICK, CARC, TOP, FT, GAP, CABH = 0.15, 0.88, 0.92, 0.019, 0.003, 2.40
 DEPTH = 0.60               # east cabinets
 WIN = (X0 + 0.05, X0 + 1.22, 1.00, 2.10)   # EW-11, existing 1170 x 1100 window (in the shower), frosted
-DOOR = (8.50, 9.32, 2.10)  # door from the hall (kept closed)
+DOOR = (8.497, 9.363, 2.14)  # wall opening for the 820 x 2,100 door from the living room (jambs inside it)
 SHOWER_Y = 1.00            # shower glass line (1,000 deep shower across the full width)
 VAN = (1.995, 2.895)       # vanity along the west wall: 900 long, centred on the basin (shortened to give the WC room)
 # east (laundry) wall, from the shower to the door: toilet, a 1,000 bench with the laundry tub, then the tower by the door
@@ -83,13 +83,16 @@ mat('M_Brick', '#6e3d2c', 0.9)
 mat('M_Soil', '#3a2c22', 1.0)
 mat('M_Fence', '#7a6550', 0.85)
 mat('M_Towel', '#ecebe7', 1.0)
+mat('M_DoorPaint', '#f3f2ee', 0.3)
+mat('M_DoorPanel', '#e6e4de', 0.3)
+mat('M_FloorLiving', '#bc8a5c', 0.35)
 
 COLS = {}
 def col(name):
     if name not in COLS:
         c = bpy.data.collections.new(name); scene.collection.children.link(c); COLS[name] = c
     return COLS[name]
-for n in ('LM_L_SHELL', 'LM_L_FIT', 'NOLM', 'BAKEONLY'):
+for n in ('LM_L_SHELL', 'LM_L_FIT', 'LM_L_LIV', 'NOLM', 'BAKEONLY'):
     col(n)
 
 # ----------------------------------------------------------------- geometry helpers (as in build.py)
@@ -250,25 +253,69 @@ for nm, a in (('fl', (wa, wa + fw, wz0, wz1)), ('fr', (wb - fw, wb, wz0, wz1)), 
 box('W_S_win_glass', wa + fw, wb - fw, yc - 0.004, yc + 0.004, wz0 + fw, wz1 - fw, 'M_Frosted', 'NOLM')
 PORTAL = (wa, wb, wz0, wz1, -TS - 0.05)
 
-# door (closed): white four-panel leaf in a white jamb, antique dark-bronze knob
+# door from the living room, swinging into the laundry: an 820 x 2,100 white-painted 1930s "1 over 3" door (one tall
+# panel over a wide lock rail, three tall narrow panels below) with an antique dark-bronze knob on a long backplate.
+# Built twice as separate parts with their origin on the hinge axis, so the viewer can swing them and offer both hands:
+# DOOR_L is hinged on the vanity (west) side, DOOR_R on the washer (east) side. Both are invisible to the bake rays: the
+# room is baked with the doorway open (the closed door is lit by the reflection probe).
 DA, DB, DH = DOOR
-box('W_N_jamb_l', DA, DA + 0.02, Y1, Y1 + TN, 0, DH, 'M_Trim', 'NOLM')
-box('W_N_jamb_r', DB - 0.02, DB, Y1, Y1 + TN, 0, DH, 'M_Trim', 'NOLM')
-box('W_N_jamb_t', DA, DB, Y1, Y1 + TN, DH - 0.02, DH, 'M_Trim', 'NOLM')
-LA, LB, LZ = DA + 0.02, DB - 0.02, DH - 0.02
-LY0 = Y1 + 0.03                                      # room face of the panels
-box('W_N_door', LA, LB, LY0, LY0 + 0.035, 0.0, LZ, 'M_Trim', 'LM_L_FIT')   # no gap under it: keeps the bake light-tight
-ST, RT, MR, BR, MU = 0.11, 0.11, 0.18, 0.20, 0.10    # stiles, top rail, lock rail, bottom rail, muntin
-LM_ = (LA + LB) / 2
-for nm, a in (('stl', (LA, LA + ST, 0.008, LZ)), ('str', (LB - ST, LB, 0.008, LZ)), ('rt', (LA, LB, LZ - RT, LZ)),
-              ('rm', (LA, LB, 0.95, 0.95 + MR)), ('rb', (LA, LB, 0.008, 0.008 + BR)), ('mu', (LM_ - MU / 2, LM_ + MU / 2, 0.008, LZ))):
-    box(f'W_N_door_{nm}', a[0], a[1], LY0 - 0.012, LY0, a[2], a[3], 'M_Trim', 'LM_L_FIT', skip=('py',))
-KX = LB - 0.065                                      # knob on the east (latch) side: hinged on the west so it swings clear of the tower
-box('W_N_knob_plate', KX - 0.025, KX + 0.025, LY0 - 0.018, LY0 - 0.012, 0.86, 1.08, 'M_BlackMetal', 'NOLM')
-ycyl('W_N_knob_stem', Y1 - 0.03, LY0 - 0.018, KX, 0.99, 0.008, 'M_BlackMetal', seg=12)
-bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.028)
-bmesh.ops.scale(bm, vec=(1, 0.8, 1), verts=bm.verts); bmesh.ops.translate(bm, vec=(KX, Y1 - 0.045, 0.99), verts=bm.verts)
-mesh_from_bm('W_N_knob', bm, 'M_BlackMetal', 'NOLM', smooth=True)
+JT = 0.02                                                       # jamb lining
+box('W_N_jamb_l', DA, DA + JT, Y1, Y1 + TN, 0, DH, 'M_Trim', 'NOLM')
+box('W_N_jamb_r', DB - JT, DB, Y1, Y1 + TN, 0, DH, 'M_Trim', 'NOLM')
+box('W_N_jamb_t', DA, DB, Y1, Y1 + TN, DH - JT, DH, 'M_Trim', 'NOLM')
+AW = 0.09                                                       # architraves on the living-room side (none in the tiled room)
+for nm, a in (('l', (DA - AW, DA, 0, DH + AW)), ('r', (DB, DB + AW, 0, DH + AW)), ('t', (DA - AW, DB + AW, DH, DH + AW))):
+    box(f'W_N_arch_{nm}', a[0], a[1], Y1 + TN, Y1 + TN + 0.02, a[2], a[3], 'M_Trim', 'NOLM')
+LW, LH = 0.82, 2.10
+LA = (DA + DB) / 2 - LW / 2; LB = LA + LW; LZ0 = 0.01; LZ1 = LZ0 + LH
+DF = Y1 + 0.004                                                 # laundry face of the leaf; the hinge axis is on this face
+DC0, DC1 = DF + 0.008, DF + 0.043                               # 35 core (panels) between 8 mm raised frames
+DOOR_HINGE = {'L': (LA, DF), 'R': (LB, DF)}
+def door_leaf(side):
+    p = f'DOOR_{side}_'
+    box(p + 'core', LA, LB, DC0, DC1, LZ0, LZ1, 'M_DoorPanel', 'NOLM')   # the recessed panels (a touch deeper white so they read)
+    ST, TR, LR0, LR1, BR, MU = 0.11, 0.12, 1.08, 1.26, 0.20, 0.08   # stiles, top rail, lock rail, bottom rail, muntins
+    xi0, xi1 = LA + ST, LB - ST
+    pw = (xi1 - xi0 - 2 * MU) / 3
+    frame = [('stl', LA, LA + ST, LZ0, LZ1), ('str', LB - ST, LB, LZ0, LZ1), ('tr', xi0, xi1, LZ1 - TR, LZ1),
+             ('lr', xi0, xi1, LR0, LR1), ('br', xi0, xi1, LZ0, LZ0 + BR)] + \
+            [(f'mu{k}', xi0 + pw * (k + 1) + MU * k, xi0 + pw * (k + 1) + MU * (k + 1), LZ0 + BR, LR0) for k in range(2)]
+    panels = [(xi0, xi1, LR1, LZ1 - TR)] + [(xi0 + k * (pw + MU), xi0 + k * (pw + MU) + pw, LZ0 + BR, LR0) for k in range(3)]
+    for tag, fy0, fy1, by0, by1 in (('a', DF, DC0, DC0 - 0.005, DC0), ('b', DC1, DC1 + 0.008, DC1, DC1 + 0.005)):
+        for (nm, x0, x1, z0, z1) in frame:                      # raised stiles / rails, both faces
+            box(f'{p}{tag}{nm}', x0, x1, fy0, fy1, z0, z1, 'M_DoorPaint', 'NOLM')
+        for k, (x0, x1, z0, z1) in enumerate(panels):           # small bead moulding round each panel
+            for nm, (bx0, bx1, bz0, bz1) in (('l', (x0, x0 + 0.012, z0, z1)), ('r', (x1 - 0.012, x1, z0, z1)),
+                                             ('b', (x0, x1, z0, z0 + 0.012)), ('t', (x0, x1, z1 - 0.012, z1))):
+                box(f'{p}{tag}bead{k}{nm}', bx0, bx1, by0, by1, bz0, bz1, 'M_DoorPaint', 'NOLM')
+    kx = LB - 0.065 if side == 'L' else LA + 0.065               # knob on the latch edge, both faces
+    for tag, yface, sgn in (('a', DF - 0.006, -1), ('b', DC1 + 0.014, 1)):
+        box(f'{p}{tag}plate', kx - 0.024, kx + 0.024, min(yface, yface - sgn * 0.006), max(yface, yface - sgn * 0.006), 0.93, 1.15, 'M_BlackMetal', 'NOLM')
+        ycyl(f'{p}{tag}stem', min(yface, yface + sgn * 0.05), max(yface, yface + sgn * 0.05), kx, 1.07, 0.008, 'M_BlackMetal', seg=12)
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=0.028)
+        bmesh.ops.scale(bm, vec=(1, 0.8, 1), verts=bm.verts); bmesh.ops.translate(bm, vec=(kx, yface + sgn * 0.065, 1.07), verts=bm.verts)
+        mesh_from_bm(f'{p}{tag}knob', bm, 'M_BlackMetal', 'NOLM', smooth=True)
+        box(f'{p}{tag}keyhole', kx - 0.004, kx + 0.004, min(yface, yface + sgn * 0.001), max(yface, yface + sgn * 0.001), 0.97, 0.995, 'M_Kick', 'NOLM')
+    hx = LA if side == 'L' else LB                              # three dark-bronze hinges
+    for z in (0.25, 1.06, 1.86):
+        cyl(f'{p}hinge{int(z * 100)}', hx, DF, z - 0.05, z + 0.05, 0.007, 'M_BlackMetal', seg=12)
+door_leaf('L'); door_leaf('R')
+
+# living room glimpse beyond the door (existing floorboards, white walls, skirting, cornice), lit by a soft ceiling panel
+# standing in for its windows. Hidden in the dollhouse by the viewer.
+LIVX0, LIVX1, LIVY0, LIVY1 = 8.26, 11.5, Y1 + TN, 6.5           # inside faces (x 8.26 = the stair / family-room wall)
+box('LIVX_floor', LIVX0 - 0.1, LIVX1 + 0.1, LIVY0, LIVY1 + 0.1, -0.05, 0, 'M_FloorLiving', 'LM_L_LIV', skip=('nz', 'nx', 'px', 'ny', 'py'))
+box('LIVX_ceil', LIVX0 - 0.1, LIVX1 + 0.1, LIVY0, LIVY1 + 0.1, H, H + 0.05, 'M_Ceiling', 'LM_L_LIV', skip=('pz', 'nx', 'px', 'ny', 'py'))
+box('LIVX_wall_w', LIVX0 - 0.1, LIVX0, Y1, LIVY1 + 0.1, 0, H, 'M_Wall', 'LM_L_LIV', skip=('nx', 'ny', 'py', 'pz', 'nz'))
+box('LIVX_wall_e', LIVX1, LIVX1 + 0.1, Y1, LIVY1 + 0.1, 0, H, 'M_Wall', 'LM_L_LIV', skip=('px', 'ny', 'py', 'pz', 'nz'))
+box('LIVX_wall_n', LIVX0, LIVX1, LIVY1, LIVY1 + 0.1, 0, H, 'M_Wall', 'LM_L_LIV', skip=('py', 'nx', 'px', 'pz', 'nz'))
+box('LIVX_wall_s', X1 + TE, LIVX1, Y1, Y1 + TN, 0, H, 'M_Wall', 'LM_L_LIV', skip=('ny', 'nx', 'px', 'pz', 'nz'))
+for nm, a in (('n', (LIVX0, LIVX1, LIVY1 - 0.018, LIVY1)), ('w', (LIVX0, LIVX0 + 0.018, LIVY0, LIVY1)), ('e', (LIVX1 - 0.018, LIVX1, LIVY0, LIVY1)),
+              ('s1', (LIVX0, DA - AW, LIVY0, LIVY0 + 0.018)), ('s2', (DB + AW, LIVX1, LIVY0, LIVY0 + 0.018))):
+    box(f'LIVX_sk_{nm}', a[0], a[1], a[2], a[3], 0, 0.20, 'M_Trim', 'LM_L_LIV', skip=('nz', 'pz'))
+for nm, a in (('n', (LIVX0, LIVX1, LIVY1 - 0.06, LIVY1)), ('w', (LIVX0, LIVX0 + 0.06, LIVY0, LIVY1)), ('e', (LIVX1 - 0.06, LIVX1, LIVY0, LIVY1)),
+              ('s', (LIVX0, LIVX1, LIVY0, LIVY0 + 0.06))):
+    box(f'LIVX_cor_{nm}', a[0], a[1], a[2], a[3], H - CN, H, 'M_Trim', 'LM_L_LIV', skip=('pz', 'nz'))
 
 # ceiling: three downlights (on) and an exhaust fan
 CX = (X0 + X1) / 2
@@ -476,7 +523,7 @@ def join(obs, name):
     obs[0].name = name
     return obs[0]
 def key_for(o):
-    for p in ('W_N_', 'W_S_', 'W_W_', 'W_E_', 'CEIL_', 'FLOOR_', 'L_', 'EXT_'):
+    for p in ('W_N_', 'W_S_', 'W_W_', 'W_E_', 'CEIL_', 'FLOOR_', 'DOOR_L_', 'DOOR_R_', 'LIVX_', 'L_', 'EXT_'):
         if o.name.startswith(p): return p
     return None
 GLASSY = ('M_Glass', 'M_Frosted')
@@ -493,9 +540,15 @@ for (g, k), obs in groups.items():
 for o in bpy.data.objects:   # glass doesn't block bake rays (daylight comes through the frosted window)
     if o.type == 'MESH' and any(ms.material and ms.material.name in GLASSY for ms in o.material_slots):
         o.visible_diffuse = False; o.visible_glossy = False; o.visible_shadow = False; o.visible_transmission = False
+# door leaves: origin on the hinge axis (the viewer swings them), invisible to the bake (baked with the doorway open)
+for side, (hx, hy) in DOOR_HINGE.items():
+    ob = bpy.data.objects[f'DOOR_{side}_NOLM']
+    ob.data.transform(ob.matrix_world); ob.matrix_world = Matrix.Identity(4)
+    ob.data.transform(Matrix.Translation((-hx, -hy, 0))); ob.location = (hx, hy, 0)
+    ob.visible_diffuse = False; ob.visible_glossy = False; ob.visible_shadow = False; ob.visible_transmission = False
 
 # ----------------------------------------------------------------- lightmap UVs
-SPEC = arg('spec', 'LM_L_SHELL:2048:128,LM_L_FIT:1024:160')
+SPEC = arg('spec', 'LM_L_SHELL:2048:128,LM_L_FIT:1024:160,LM_L_LIV:1024:96')
 LM_GROUPS, LM_SAMPLES = {}, {}
 for part in SPEC.split(','):
     g, r, sm = part.split(':'); LM_GROUPS[g] = int(r); LM_SAMPLES[g] = int(sm)
@@ -538,6 +591,10 @@ def setup_world():
         L = bpy.data.lights.new(f'dl{i}', 'SPOT'); L.energy = LIGHT_W; L.spot_size = math.radians(110); L.spot_blend = 0.6
         L.color = (1.0, 0.88, 0.76); L.shadow_soft_size = 0.06
         o = bpy.data.objects.new(f'DL{i}', L); scene.collection.objects.link(o); o.location = (x, y, H - 0.02)
+    L = bpy.data.lights.new('livlight', 'AREA'); L.shape = 'RECTANGLE'; L.size = 2.6; L.size_y = 2.0   # living room
+    L.energy = float(arg('livw', '25')); L.color = (1.0, 0.96, 0.90)
+    o = bpy.data.objects.new('LIVLIGHT', L); scene.collection.objects.link(o)
+    o.location = ((LIVX0 + LIVX1) / 2, (LIVY0 + LIVY1) / 2 + 0.3, H - 0.02)
 
 def bake_group(gname, res, samples):
     obs = [o for o in COLS[gname].objects if o.type == 'MESH']
@@ -571,7 +628,7 @@ if BAKE:
 for m in bpy.data.materials:
     if m.node_tree and m.node_tree.nodes.get('BAKE_IMG'): m.node_tree.nodes.remove(m.node_tree.nodes['BAKE_IMG'])
 meta = {}
-for g in ('LM_L_SHELL', 'LM_L_FIT', 'NOLM'):
+for g in ('LM_L_SHELL', 'LM_L_FIT', 'LM_L_LIV', 'NOLM'):
     for o in COLS[g].objects: meta[o.name] = g
 for o in bpy.data.objects:
     o['lmgroup'] = meta.get(o.name, 'NOLM')

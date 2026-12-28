@@ -47,6 +47,7 @@
   - Laundry wall, from the shower to the door: the toilet (back-to-wall, rounded, with its ceramic cistern and a brass push button), a 1 m bench with drawers and the laundry tub, then the washer and dryer tower beside the door.
   - Opposite: a 900 mm wide, 500 mm deep timber vanity with an undermount basin, a brass wall spout and an arched brass mirror. That leaves about 975 mm between the vanity and the bench, 1.4 m in front of the toilet and 1.4 m in front of the washer.
   - Washer and dryer stacked in a built-in tower (no cupboard above it), and a deep stainless laundry tub, with soft grey cupboards and brass handles (no overhead cupboards).
-  - The door is shown closed. The downlights are shown switched on.
+  - The door from the living room is a white 1930s-style panelled door (one tall panel over three) with a dark antique knob, swinging into the laundry. In the menu: **Door** shows it closed or open, and **Hinges** switches which side it's hung on. A dotted line on the floor shows its swing. Hung on the washer side it can only open about 69° before it hits the washer/dryer, so the vanity side is the one that works.
+  - Through the open door you can see a glimpse of the living room (existing floorboards). The downlights are shown switched on.
 
 Furniture, styling and the garden are generic, so treat finishes as indicative only. Textures and models are CC0, from ambientCG and Poly Haven.

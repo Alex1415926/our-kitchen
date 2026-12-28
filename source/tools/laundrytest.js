@@ -16,6 +16,19 @@ const { chromium } = require('playwright');
     await page.click(`#viewlist button[data-view="${v}"]`); await page.waitForTimeout(2400);
     await page.screenshot({ path: `${outdir}/l_${v}.png` });
   }
+  // door: open (vanity-side hinge), then washer-side hinge (stops short), seen from the vanity spot and the dollhouse
+  await page.click('#viewlist button[data-view="vanity"]'); await page.waitForTimeout(2400);
+  await page.click('#door-open button[data-v="open"]'); await page.waitForTimeout(1400);
+  await page.screenshot({ path: `${outdir}/l_door_open_L.png` });
+  await page.click('#door-hinge button[data-v="R"]'); await page.waitForTimeout(1400);
+  await page.screenshot({ path: `${outdir}/l_door_open_R.png` });
+  const door = await page.evaluate(() => ({ ...window.__app.doorState, note: document.getElementById('door-note').textContent }));
+  console.log('door', JSON.stringify(door));
+  await page.click('#door-hinge button[data-v="L"]'); await page.waitForTimeout(1400);
+  await page.click('#viewlist button[data-view="dollhouse"]'); await page.waitForTimeout(2400);
+  await page.screenshot({ path: `${outdir}/l_door_doll.png` });
+  await page.click('#door-open button[data-v="closed"]'); await page.waitForTimeout(1400);
+  await page.click('#viewlist button[data-view="washer"]'); await page.waitForTimeout(2400);
   await page.click('#btn-dims'); await page.waitForTimeout(800); await page.screenshot({ path: `${outdir}/l_dims_eye.png` });
   await page.click('#viewlist button[data-view="dollhouse"]'); await page.waitForTimeout(2400);
   await page.screenshot({ path: `${outdir}/l_dims_doll.png` });

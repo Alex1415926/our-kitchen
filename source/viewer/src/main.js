@@ -9,6 +9,8 @@ import { LDIMS } from './dims_laundry.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 
 import sceneUrl from './assets/scene.glb?url';
 import laundryUrl from './assets/laundry/scene.glb?url';
@@ -73,7 +75,11 @@ const ROOMS = {
         m.blending = THREE.NormalBlending; m.color.set('#d3e2dc'); m.opacity = 0.2; m.envMapIntensity = 0.3; m.needsUpdate = true;
       }
       for (const m of copiesOf('M_Steel', 'laundry')) m.roughness = 0.45;
+      for (const m of [...copiesOf('M_DoorPaint', 'laundry'), ...copiesOf('M_DoorPanel', 'laundry')]) m.envMapIntensity = 1.7;   // probe-lit (it moves): lift it to match the baked white walls
     },
+    // door from the living room: hinge on the vanity (L, west) or washer (R, east) side; dir = direction the closed leaf
+    // points from its hinge; max = how far it can open (the washer-side version hits the washer/dryer door at ~69 degrees)
+    door: { y: 3.624, width: 0.82, hinges: { L: { x: 8.52, dir: 1, max: 90 }, R: { x: 9.34, dir: -1, max: 69 } } },
     spots: [['dollhouse', 'Dollhouse'], ['door', 'In the doorway'], ['vanity', 'At the vanity'], ['shower', 'In the shower'], ['washer', 'At the washer']],
     views: {
       dollhouse: { pos: B(5.9, -2.0, 6.9), target: B(8.94, 1.81, 0.5), fov: 45 },
@@ -264,6 +270,10 @@ const BASE = {
   M_Mirror: std({ color: '#e8eaeb', metalness: 1, roughness: 0.02 }),
   M_Frosted: std({ color: '#ffffff', emissive: '#ffffff', emissiveMap: frostedTexture(), emissiveIntensity: 0.33, roughness: 0.35 }),
   M_DownlightOn: std({ color: '#ffffff', emissive: '#fff3df', emissiveIntensity: 0.7, roughness: 0.5 }),
+  M_DoorPaint: std({ color: '#f4f3ef', roughness: 0.32 }),
+  M_DoorPanel: std({ color: '#dcd9d2', roughness: 0.34 }),   // recessed panels: a shade deeper so the 1-over-3 layout reads
+  // existing house floorboards (living room beyond the laundry door): run east-west, unlike the new rooms
+  M_FloorLiving: std({ map: loadTex('floor_c.webp', { size: 0.95 }), normalMap: loadTex('floor_n.webp', { srgb: false, size: 0.95 }), roughnessMap: loadTex('floor_r.webp', { srgb: false, size: 0.95 }), roughness: 1.0, normalScale: new THREE.Vector2(0.6, 0.6) }),
   M_Towel: std({ color: '#ffffff', map: towelTexture(), normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.15 }), roughness: 1.0, normalScale: new THREE.Vector2(0.8, 0.8) }),
 };
 BASE.M_Glass.envMapIntensity = 1.0;
@@ -352,7 +362,8 @@ function setupRoom(key, gltf) {
     else if (n.startsWith('W_W_')) r.groups.W.push(node);
     else if (n.startsWith('W_E')) r.groups.E.push(node);
     else if (n.startsWith('LIV_')) r.groups.E.push(node);
-    else if (n.startsWith('CEIL_')) r.groups.CEIL.push(node);
+    else if (n.startsWith('CEIL_') || n.startsWith('LIVX_')) r.groups.CEIL.push(node);   // ceiling + living-room glimpse: not in the dollhouse
+    if (n.startsWith('DOOR_')) (r.doorNodes = r.doorNodes || {})[n[5]] = node;
     else if (n.startsWith('ROOF_')) r.groups.ROOF.push(node);
     if (n.startsWith('FLOOR_') || n.startsWith('LIV_floor')) r.floorMeshes.push(node);
     node.traverse((o) => {
@@ -373,6 +384,7 @@ function setupRoom(key, gltf) {
     });
   }
   if (cfg.tweak) cfg.tweak();
+  if (cfg.door) { hangDoors(r, cfg.door); buildDoorArcs(r, cfg.door); }
   scene.add(r.root);
   r.dims = buildDims(cfg.dims);
   r.markers = cfg.spots.slice(1).map(([name, label], i) => {
@@ -387,6 +399,7 @@ const loadGLB = (url) => new Promise((res, rej) => gltfLoader.load(url, res, und
 Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl)]).then(async ([k, l]) => {
   setupRoom('kitchen', k);
   setupRoom('laundry', l);
+  setDoor({});
   skybox = new GroundedSkybox(bgTex, 2.2, 90);
   skybox.position.y = -0.35 + 2.2;
   skybox.rotation.y = -(HDRI_ROT - 0.5) * Math.PI * 2 + Math.PI;
@@ -414,6 +427,7 @@ function updateProbe(key = R && R.key) {
   const wallVis = saveVisibility(r); showAll(r, true);
   const bg = scene.background; scene.background = new THREE.Color(r.cfg.sky ? '#dfe6e2' : '#e9e7e3');
   const skyWas = skybox && skybox.visible; if (skybox) skybox.visible = r.cfg.sky;
+  if (r.doorArcs) for (const g of Object.values(r.doorArcs)) g.visible = false;
   setBox(r.cfg); cubeCam.position.copy(r.cfg.probePos);
   for (let pass = 0; pass < 2; pass++) {
     cubeCam.update(renderer, scene);
@@ -423,6 +437,7 @@ function updateProbe(key = R && R.key) {
     for (const m of Object.values(COPIES)) if (m.userData.room === key && !m.userData.exterior) { m.envMap = rt.texture; m.needsUpdate = true; }
   }
   scene.background = bg; restoreVisibility(r, wallVis); if (skybox) skybox.visible = skyWas;
+  updateDoor();
   for (const [o, v] of vis) o.visible = v;
   if (R) { setBox(R.cfg); updateDimVisibility(); }
   if (R && R.key === 'kitchen' && state.view === 'deck') setGlassFor(true);
@@ -553,6 +568,7 @@ function setRoom(key, view) {
     viewlist.appendChild(b);
   });
   for (const k in rooms) for (const m of rooms[k].markers) m.el.style.display = 'none';
+  document.getElementById('doorctl').classList.toggle('on', !!R.cfg.door);
   setView(R.cfg.views[view] ? view : 'dollhouse', true);
   updateDimVisibility();
 }
@@ -813,16 +829,79 @@ function setDims(on) {
 }
 document.getElementById('btn-dims').addEventListener('click', () => setDims(!dimsOn));
 window.addEventListener('keydown', (e) => { if (e.key === 'm' || e.key === 'M') setDims(!dimsOn); });
+// ------------------------------------------------------------------ laundry door: open / closed, which side it's hinged, swing arc
+const doorState = { hinge: 'L', open: false, angle: 0, target: 0 };
+const dash = { linewidth: 2.6, dashed: true, dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.95 };
+const doorMat = new LineMaterial({ color: '#26241f', ...dash }), doorMatBlocked = new LineMaterial({ color: '#c0392b', ...dash });
+function dashedLine(points, mat) {
+  const g = new LineGeometry(); g.setPositions(points.flatMap((p) => p.toArray()));
+  const l = new Line2(g, mat); l.computeLineDistances(); l.renderOrder = 5; return l;
+}
+// each leaf hangs on its own pivot on the hinge line (the GLB optimiser re-centres node origins, so don't rely on them)
+function hangDoors(r, d) {
+  r.root.updateMatrixWorld(true);
+  for (const side of Object.keys(r.doorNodes || {})) {
+    const pv = new THREE.Group(); pv.position.copy(B(d.hinges[side].x, d.y, 0));
+    r.root.add(pv); pv.updateMatrixWorld(true); pv.attach(r.doorNodes[side]);
+    r.doorNodes[side] = pv;
+  }
+}
+// plan-style swing: dotted quarter circle on the floor plus the leaf at its open position; the part a door can't reach is red
+function buildDoorArcs(r, d) {
+  r.doorArcs = {};
+  for (const side of ['L', 'R']) {
+    const h = d.hinges[side], grp = new THREE.Group();
+    const a0 = h.dir > 0 ? 0 : Math.PI, sweep = (deg) => -h.dir * deg * Math.PI / 180;   // opening turns the free end into the room
+    const pt = (a, rr = d.width) => B(h.x + rr * Math.cos(a), d.y + rr * Math.sin(a), 0.006);
+    const arc = (d0, d1) => Array.from({ length: 33 }, (_, i) => pt(a0 + sweep(d0 + (d1 - d0) * i / 32)));
+    grp.add(dashedLine(arc(0, h.max), doorMat));
+    if (h.max < 90) grp.add(dashedLine(arc(h.max, 90), doorMatBlocked));
+    grp.add(dashedLine([pt(a0, 0), pt(a0 + sweep(h.max))], doorMat));
+    grp.visible = false; r.root.add(grp); r.doorArcs[side] = grp;
+  }
+}
+function updateDoor() {
+  const r = rooms.laundry; if (!r || !r.doorNodes) return;
+  const d = r.cfg.door;
+  for (const side of ['L', 'R']) {
+    const n = r.doorNodes[side];
+    if (n) { n.visible = side === doorState.hinge; n.rotation.y = -d.hinges[side].dir * doorState.angle * Math.PI / 180; }
+    if (r.doorArcs) r.doorArcs[side].visible = side === doorState.hinge;
+  }
+  document.querySelectorAll('#door-open button').forEach((b) => b.classList.toggle('active', (b.dataset.v === 'open') === doorState.open));
+  document.querySelectorAll('#door-hinge button').forEach((b) => b.classList.toggle('active', b.dataset.v === doorState.hinge));
+  const max = d.hinges[doorState.hinge].max;
+  document.getElementById('door-note').textContent = max < 90 ? `Hinged this side it only opens about ${max}°: it hits the washer/dryer.` : '';
+  invalidate();
+}
+function setDoor({ hinge, open } = {}) {
+  const r = rooms.laundry; if (!r) return;
+  if (hinge && hinge !== doorState.hinge) { doorState.hinge = hinge; doorState.angle = 0; }   // re-hung: swings again from closed
+  if (open !== undefined) doorState.open = open;
+  doorState.target = doorState.open ? r.cfg.door.hinges[doorState.hinge].max : 0;
+  updateDoor();
+}
+let lastNow = 0;
+function stepDoor(now) {   // swing at ~120 degrees a second
+  const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000)); lastNow = now;
+  if (Math.abs(doorState.angle - doorState.target) < 0.01) return false;
+  const v = 120 * dt;
+  doorState.angle += Math.max(-v, Math.min(v, doorState.target - doorState.angle));
+  updateDoor(); return true;
+}
+document.querySelectorAll('#door-open button').forEach((b) => b.addEventListener('click', () => setDoor({ open: b.dataset.v === 'open' })));
+document.querySelectorAll('#door-hinge button').forEach((b) => b.addEventListener('click', () => setDoor({ hinge: b.dataset.v })));
 // ------------------------------------------------------------------ render loop
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dimMat.resolution.set(w, h); invalidate();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dimMat.resolution.set(w, h); doorMat.resolution.set(w, h); doorMatBlocked.resolution.set(w, h); invalidate();
 }
 window.addEventListener('resize', resize); resize();
 renderer.toneMappingExposure = ROOMS.kitchen.exposure.doll;
 function loop(now) {
   requestAnimationFrame(loop);
   if (tween) { tween(now); needsRender = true; }
+  if (stepDoor(now)) needsRender = true;
   if (mode === 'doll' && controls.enabled) controls.update();
   if (mode !== 'doll' || !controls.enabled) controls.autoRotate = false;
   if (!needsRender) return;
@@ -832,4 +911,4 @@ function loop(now) {
   placeMarkers();
 }
 requestAnimationFrame(loop);
-window.__app = { setView, setRoom, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims, checkVersion, BUILD, rooms };
+window.__app = { setView, setRoom, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims, checkVersion, BUILD, rooms, setDoor, doorState };
