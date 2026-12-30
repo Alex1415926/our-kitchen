@@ -3,7 +3,7 @@
 You are picking up a project built in an earlier Claude Code session. Read this file fully before doing anything.
 
 ## What this is
-An interactive, browser-based 3D model of the owner's planned rear extension: an open-plan kitchen, dining and family room, plus (via a toggle at the top of the menu) the new **bath / laundry** behind the kitchen's east wall. Each room is its own baked scene. The owner shares it with his wife, who views it on a Windows laptop and sometimes on her phone. It is served by GitHub Pages from **`index.html` at the repository root**. That file is a single, self-contained build of about 10 MB.
+An interactive, browser-based 3D model of the owner's planned rear extension: an open-plan kitchen, dining and family room, plus (via a toggle at the top of the menu) the new **bath / laundry** behind the kitchen's east wall and the new upstairs **master bedroom with its walk-in robe**. Each room is its own baked scene. The owner shares it with his wife, who views it on a Windows laptop and sometimes on her phone. It is served by GitHub Pages from **`index.html` at the repository root**. That file is a single, self-contained build of about 10 MB.
 
 **Standing instruction from the owner:** he wants to iterate a lot. When a change is finished and tested, **commit it and push it straight to `main`** so the GitHub Pages site updates; he has explicitly authorised this. If a push to `main` is refused (branch protection or permissions), push a branch, open a pull request, and tell him to tap **Merge** in the GitHub app. Always tell him when the site will reflect the change (Pages takes 1–3 minutes). Open copies of the page reload themselves: see *Auto-update* below.
 
@@ -25,11 +25,13 @@ HANDOFF.md, README.md, .gitignore, .nojekyll
 source/
   blender/build.py         <- builds the kitchen / family scene from the DA plan dimensions, bakes lightmaps (Cycles), exports GLB
   blender/build_laundry.py <- the same for the bath / laundry (self-contained; same coordinates; its own lightmap groups LM_L_*)
-  viewer/                  <- three.js viewer (Vite). src/main.js (ROOMS config at the top), src/dims.js + src/dims_laundry.js (measurement labels), src/ui.css, index.html
+  blender/build_master.py  <- the same for the upstairs master bedroom + walk-in robe (floor at Z 3.30; lightmap groups LM_M_*)
+  viewer/                  <- three.js viewer (Vite). src/main.js (ROOMS config at the top), src/dims.js, dims_laundry.js, dims_master.js (measurement labels), src/ui.css, index.html
     src/assets/scene.glb   <- optimised scene (output of the bake pipeline)
     src/assets/lm/*.webp   <- baked lightmaps + meta.json (scales, white balance)
     src/assets/tex/*.webp  <- textures
     src/assets/laundry/    <- the bath / laundry: scene.glb + lm/*.webp + lm/meta.json
+    src/assets/master/     <- the master bedroom: the same
   tools/                   <- pipeline scripts (setup, finalize, denoise, encode, optimise, split-thin, screenshot tests)
   spec/crop_room.png       <- crop of the floor plan (A-05) used to trace dimensions (1 px = 6.35 mm)
   out/hdri_rot.json        <- sun direction of the garden HDRI (used by build.py and encode_lm.py)
@@ -61,7 +63,16 @@ source/
    `tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build_laundry.py -- out=/home/user/reno3d/out/laundry/final/scene.glb bake=1 > out/laundry/bake.log 2>&1`
 4. `bash tools/finalize_laundry.sh` (denoise, encode, split thin faces, optimise, copy to `viewer/src/assets/laundry/`, build), then `publish_site.sh`, test, commit and push.
 - The laundry is lit by daylight through its frosted window **and three downlights switched on** (spot lights in the bake, `lightw=` sets their power). Its viewer exposure is 2.2 eye / 2.0 dollhouse (`ROOMS.laundry.exposure` in `main.js`), tuned so its white walls match the kitchen's.
-- Adding a third room: add a `ROOMS` entry in `main.js` (scene, lightmaps, views, spots, dims, box, probe, exposure), a button in `#rooms` in `index.html`, and a build script like `build_laundry.py`.
+
+**D. Master bedroom geometry (about 20 minutes; the other rooms are untouched).**
+1. Edit `source/blender/build_master.py`. Quick check without baking (12 s):
+   `tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build_master.py -- out=/home/user/reno3d/out/master/test.glb`
+2. Full bake (about 15 minutes; `samplescale=0.25` gives a 4-minute test bake):
+   `tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build_master.py -- out=/home/user/reno3d/out/master/final/scene.glb bake=1 > out/master/bake.log 2>&1`
+3. `bash tools/finalize_master.sh`, then `publish_site.sh`, test (`mastertest.js`), commit and push.
+- Daylight only (fan light, downlights and lamps are off). Light portals sit outside every window; the landing glimpse (`STUB_`) has a soft 10 W panel (`stubw=`).
+
+Adding another room: add a `ROOMS` entry in `main.js` (scene, lightmaps, views, spots, dims, box, probe, exposure, `floorZ` if it isn't on the ground floor), a button in `#rooms` in `index.html`, and a build script like `build_master.py`.
 
 ## Auto-update
 Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `vite.config.js`). It is compiled into the page and written to `dist/version.json`; `publish_site.sh` copies both to the repository root. On the live site the page fetches `version.json` (no-store, cache-busted) on load, when the tab becomes visible and every minute while visible. If the id differs it reloads from `?v=<id>` (a fresh URL, so no cached copy is reused), keeping the view in the hash. It never reloads more than once per build every 2 minutes, and it is off for `file://` copies and inside the artifact viewer. **Always commit `version.json` together with `index.html`.**
@@ -72,9 +83,12 @@ Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `v
 - **Lightmaps use no mipmaps** in the viewer (`generateMipmaps=false`). Mipmaps bleed neighbouring islands into thin faces.
 - **Box-projected reflections** only apply inside the room box. Exterior objects use the garden environment.
 - **Glass** is additive reflection only (cheap on integrated GPUs).
-- **Exposure:** eye level 4.3, dollhouse 3.4, deck 2.3 (`main.js`).
+- **Exposure:** kitchen eye level 4.3, dollhouse 3.4, deck 2.3; laundry 2.2 / 2.0; bedroom 2.4 / 2.1, walk-in robe spot 3.3 (`ROOMS.*.exposure` in `main.js`; a spot can have its own, like `deck` and `robe`).
+- **Eye height:** standing spots are 1.68 m above the floor (eye level of a 1.8 m person, the owner's request); the stool and sofa spots are seated. Walking keeps the height.
 - **Moving parts need an explicit pivot in the viewer.** The GLB optimiser (meshopt quantisation) re-centres node origins, so a part exported with its origin on a hinge arrives centred. `hangDoors()` in `main.js` re-parents each door leaf under a pivot group placed on the hinge line from `ROOMS.laundry.door`.
 - **The laundry is baked with the doorway open.** The door leaves (`DOOR_L`, `DOOR_R`) are invisible to bake rays and lit by the probe in the viewer; keep the living-room light modest or it floods the laundry through the doorway (120 W over-brightened it).
+- **Lightmap margins (bedroom):** Blender fills each object's bake margin on its own, so a margin wider than half the gap between UV islands paints over the neighbouring object's islands (streaks along seams, a wall lit like sky). `build_master.py` packs with 12 px gaps and bakes with a 4 px margin. The kitchen and laundry use 10 px / 12 px; if their seams ever look streaky, this is why.
+- **Welded surfaces (bedroom):** walls, floors and ceilings are built on a grid with shared vertices and no T-junctions (`Surf`, `pwall`, `grid_surface`), so each plane bakes as one island with no seams. `splitthin.mjs ... islands` then only moves patches that are thin everywhere (reveals, skirting) to probe lighting, not narrow strips of a big welded wall.
 - **Probes are captured only after every file has loaded** (`whenIdle()` in `main.js`). Captured early, they record a black room and every probe-lit surface (brass, mirrors, ceramics, thin faces) renders black.
 - **Coordinates:** in Blender, X = east, Y = north, Z = up, origin at the inside SW corner (deck wall × south wall). The viewer converts with `B(x,y,z) = (x, z, -y)`.
 - **Key sizes:**
@@ -92,6 +106,7 @@ Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `v
     West wall (kitchen side): shower mixer + brass rain head (Y 0.5); open tile; 900 × 500 timber vanity with grey stone top, undermount basin, brass wall spout and arched brass mirror (Y 1.995–2.895, basin at Y 2.445); open tile to the door (the plan's broom cupboard was removed).
     East (laundry) wall, owner's re-arrangement for a wider walkway: back-to-wall WC suite with a visible ceramic cistern (not in-wall) and brass push button, rounded in plan, centred at Y 1.47 in the 940 between the shower glass and the bench (1,440 clear in front of it); a 1,000 bench (Y 1.94–2.94, 620 deep) with drawers and the deep stainless laundry tub at its north end; the built-in tower with the washer below the dryer beside the door (Y 2.94–3.62, panels and top just above the dryer at 1,860, no cupboard; 1,400 clear in front). Walkway between the vanity and the bench: 975. No overheads. Inside the shower, at the end away from the head: a brass towel rail (700 long, 1,300 high) with two striped towels, and a quarter-round step (R 420, 450 high) in grey mosaic with a stone top.
     Shower: 1,000 deep across the full width, fixed frameless glass both sides with a 640 opening; the glass is lightly tinted in the viewer (`ROOMS.laundry.tweak`) so it reads as glass. Finishes match the owner's existing bathroom: white 600 × 200 wall tiles to the ceiling, grey finger mosaic on the shower (window) wall, grey stone floor and tops, brushed brass.
+  - Master bedroom (A-07 first floor, sections A-14 / A-15; owner: "raked all the way up to the peak", 15° roof): first floor Z 3.30 (RL 84250). Bedroom inside X −0.152 (west gable, flush with the ground floor's west face) to 6.528 (bathroom wall), Y 1.246 (south wall) to 5.694 (north wall); the passage X 4.23–6.528 and the vestibule to the landing door (X 6.528–7.088, Y 3.38–4.313) are part of it. Walls 2,175 high; the ceiling rises 15° from the north wall to a ridge at Y 2.45 (about 1.2 m in from the south wall), peak 3,044 (outside ridge RL 87580 = 3.33 m, less the roof build-up), then about 36° back down to the south wall. Walk-in robe X 4.358–7.088, Y 4.429–7.782, its own gable (26°, peak about 2.84) with W-06 in the north gable; open white shelving and hanging both sides (600 deep, 1,530 between), drawers on the east side, full-length mirror inside the entrance, cavity slider (shown open). Windows: W-07 3,000 × 1,250 (sill 900; the label says 1600 but the drawing shows about 1,250 above the lower roof), EW-18 1,430 (existing), W-04 / W-05 1,500 × 400 high over the bed head, W-08 1,200 × 1,040 in the west gable, W-06 680 × 1,200 in the robe gable; white frames with glazing bars, white roller blinds rolled up. Bedroom door from the landing in the east wall (Y 3.47–4.29): the same 1930s door, shown open against the robe wall. Queen bed (1,530 × 2,030) centred between W-04 and W-05, pale grey upholstered headboard, white linen, caramel boucle cushions and knit throw (the colours of the existing parents' retreat), white bedside tables and lamps, a round boucle armchair by W-07, white three-blade fan over the bed. Cream loop-pile carpet (`M_LoopCarpet`). Lower tiled roofs (`ROOF_`, terracotta) outside the windows; a glimpse of the landing (`STUB_`) through the door.
 - **Finishes are fixed:** soft grey cabinets with a Carrara benchtop. The owner removed the colour picker; `palettes.js` is kept only for those defaults.
 - **Keep the file under about 20 MB.** The owner may also email it.
 - **Don't add names, the street address or the DA plan PDF to the repo.** It is public.
@@ -105,6 +120,7 @@ Headless Chromium plus Playwright is in the image. Run scripts with `NODE_PATH=$
 - `mobile2.js <html>`: iPhone 13 emulation; checks pinch zoom and tap-to-walk.
 - `shotcam.js`: a custom camera view, useful for close-ups.
 - `laundrytest.js <html> <outdir>`: switches to the bath / laundry with the toggle, screenshots its dollhouse, spots, the door open on each hinge side, and measurements, and switches back. It must print `errors []`. (`shoot.js` also works for the laundry with `HASH='#room=laundry'` and the views `door vanity shower washer`.)
+- `mastertest.js <html> <outdir> [views]`: switches to the master bedroom with the toggle, screenshots its dollhouse, spots and measurements, and switches back. It must print `errors []`.
 - `mobile_laundry.js <html> <outdir>`: iPhone 13: opens the menu, switches room with the toggle and opens a laundry spot. It must print `errors []`.
 
 `interact.js` is obsolete; it targets the removed finishes panel. Look at the screenshots before you push.

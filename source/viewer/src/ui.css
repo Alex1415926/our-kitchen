@@ -73,7 +73,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e9e6e0; fon
 }
 
 /* room toggle at the top of the menu */
-#views #rooms { display: flex; gap: 2px; background: rgba(0,0,0,.055); border-radius: 10px; padding: 3px; margin: 0 2px 8px; }
+#views #rooms { display: flex; flex-direction: column; gap: 2px; background: rgba(0,0,0,.055); border-radius: 10px; padding: 3px; margin: 0 2px 8px; }
 #views #rooms button { flex: 1; justify-content: center; text-align: center; font-size: 12.5px; padding: 6px 9px; border-radius: 8px; white-space: nowrap; gap: 0; color: var(--muted); }
 #views #rooms button:hover { background: rgba(255,255,255,.6); }
 #views #rooms button.active { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14); }

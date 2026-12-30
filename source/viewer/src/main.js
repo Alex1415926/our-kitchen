@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { CABINETS, BENCHTOPS } from './palettes.js';   // only the defaults are used now
 import { DIMS } from './dims.js';
 import { LDIMS } from './dims_laundry.js';
+import { MDIMS } from './dims_master.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
@@ -14,11 +15,14 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 
 import sceneUrl from './assets/scene.glb?url';
 import laundryUrl from './assets/laundry/scene.glb?url';
+import masterUrl from './assets/master/scene.glb?url';
 const TEX = import.meta.glob('./assets/tex/*.{webp,jpg,png}', { eager: true, query: '?url', import: 'default' });
 const LM = import.meta.glob('./assets/lm/*.webp', { eager: true, query: '?url', import: 'default' });
 const LMMETA = import.meta.glob('./assets/lm/meta.json', { eager: true, import: 'default' });
 const LLM = import.meta.glob('./assets/laundry/lm/*.webp', { eager: true, query: '?url', import: 'default' });
 const LLMMETA = import.meta.glob('./assets/laundry/lm/meta.json', { eager: true, import: 'default' });
+const MLM = import.meta.glob('./assets/master/lm/*.webp', { eager: true, query: '?url', import: 'default' });
+const MLMMETA = import.meta.glob('./assets/master/lm/meta.json', { eager: true, import: 'default' });
 const tex = (name) => TEX[`./assets/tex/${name}`];
 
 // ------------------------------------------------------------------ basics
@@ -41,9 +45,10 @@ const maxAniso = renderer.capabilities.getMaxAnisotropy();
 let needsRender = true;
 const invalidate = () => { needsRender = true; };
 
-// ------------------------------------------------------------------ the two rooms
+// ------------------------------------------------------------------ the rooms
 // Each room is its own baked scene (own GLB + lightmaps), with its own dollhouse, eye-level spots, measurements,
 // reflection probe and exposure. The toggle at the top of the menu switches between them.
+// Standing spots put the eye 1.68 m above the floor (a 1.8 m tall person); the stool and sofa spots are seated.
 const ROOMS = {
   kitchen: {
     name: 'Kitchen & family', title: 'The new kitchen &amp; family room', sub: 'Rear extension &middot; concept model',
@@ -55,12 +60,12 @@ const ROOMS = {
       ['dining', 'Dining table'], ['sofa', 'On the sofa'], ['deck', 'From the deck']],
     views: {
       dollhouse: { pos: B(-4.2, -5.6, 10.8), target: B(4.0, 4.4, 0.4), fov: 45 },
-      enter: { pos: B(7.95, 4.92, 1.62), target: B(2.6, 3.4, 1.2), fov: 64 },
-      sink: { pos: B(5.62, 1.02, 1.62), target: B(0.6, 5.0, 1.2), fov: 62 },
+      enter: { pos: B(7.95, 4.92, 1.68), target: B(2.6, 3.4, 1.2), fov: 64 },
+      sink: { pos: B(5.62, 1.02, 1.68), target: B(0.6, 5.0, 1.2), fov: 62 },
       stool: { pos: B(4.51, 2.86, 1.24), target: B(5.9, 0.0, 1.32), fov: 64 },
-      dining: { pos: B(1.2, 4.05, 1.6), target: B(5.6, 0.9, 0.95), fov: 62 },
+      dining: { pos: B(1.2, 4.05, 1.68), target: B(5.6, 0.9, 0.95), fov: 62 },
       sofa: { pos: B(5.86, 6.85, 1.12), target: B(1.6, 2.3, 1.0), fov: 64 },
-      deck: { pos: B(-2.05, 5.7, 1.62), target: B(6.0, 3.0, 1.1), fov: 62 },
+      deck: { pos: B(-2.05, 5.7, 1.68), target: B(6.0, 3.0, 1.1), fov: 62 },
     },
   },
   laundry: {
@@ -83,16 +88,32 @@ const ROOMS = {
     spots: [['dollhouse', 'Dollhouse'], ['door', 'In the doorway'], ['vanity', 'At the vanity'], ['shower', 'In the shower'], ['washer', 'At the washer']],
     views: {
       dollhouse: { pos: B(5.9, -2.0, 6.9), target: B(8.94, 1.81, 0.5), fov: 45 },
-      door: { pos: B(8.92, 3.30, 1.62), target: B(8.75, 0.0, 1.15), fov: 72 },
-      vanity: { pos: B(9.30, 2.45, 1.62), target: B(7.89, 2.45, 1.35), fov: 70 },
-      shower: { pos: B(9.75, 0.40, 1.62), target: B(7.89, 0.75, 1.45), fov: 72 },
-      washer: { pos: B(8.20, 3.35, 1.6), target: B(9.987, 2.75, 0.95), fov: 72 },
+      door: { pos: B(8.92, 3.30, 1.68), target: B(8.75, 0.0, 1.15), fov: 72 },
+      vanity: { pos: B(9.30, 2.45, 1.68), target: B(7.89, 2.45, 1.35), fov: 70 },
+      shower: { pos: B(9.75, 0.40, 1.68), target: B(7.89, 0.75, 1.45), fov: 72 },
+      washer: { pos: B(8.20, 3.35, 1.68), target: B(9.987, 2.75, 0.95), fov: 72 },
+    },
+  },
+  // upstairs: floor at 3.30 (RL 84250); the ceiling is raked to a ridge ~1.2 m in from the south wall (15 degrees to the north wall)
+  master: {
+    name: 'Master Bedroom', title: 'The new master bedroom', sub: 'Raked ceiling &amp; walk-in robe &middot; concept model',
+    url: masterUrl, lm: MLM, meta: Object.values(MLMMETA)[0] || {}, dims: MDIMS, sky: true, floorZ: 3.30,
+    box: [[-0.152, 5.694, 3.30], [7.088, 1.246, 6.35]], probe: [2.7, 3.3, 4.75], center: [3.4, 4.4],
+    orbit: { min: 6, max: 20, minPolar: 0.08, maxPolar: 0.40 }, walk: [0.1, 6.9, 1.45, 7.55],
+    exposure: { eye: 2.4, doll: 2.1, robe: 3.3 },
+    spots: [['dollhouse', 'Dollhouse'], ['door', 'From the doorway'], ['bed', 'Foot of the bed'], ['window', 'At the big window'], ['robe', 'In the walk-in robe']],
+    views: {
+      dollhouse: { pos: B(-3.6, -4.4, 13.6), target: B(3.3, 4.3, 3.7), fov: 45 },
+      door: { pos: B(6.85, 3.72, 4.98), target: B(0.9, 3.95, 4.35), fov: 70 },
+      bed: { pos: B(1.93, 1.75, 4.98), target: B(1.93, 5.6, 4.25), fov: 66 },
+      window: { pos: B(2.95, 3.35, 4.98), target: B(1.95, 1.25, 4.7), fov: 70 },
+      robe: { pos: B(5.72, 4.72, 4.98), target: B(5.72, 7.78, 4.45), fov: 72 },
     },
   },
 };
 for (const cfg of Object.values(ROOMS)) {
   const a = B(...cfg.box[0]), b = B(...cfg.box[1]);
-  cfg.boxMin = new THREE.Vector3(Math.min(a.x, b.x), 0, Math.min(a.z, b.z));
+  cfg.boxMin = new THREE.Vector3(Math.min(a.x, b.x), cfg.box[0][2], Math.min(a.z, b.z));
   cfg.boxMax = new THREE.Vector3(Math.max(a.x, b.x), cfg.box[1][2], Math.max(a.z, b.z));
   cfg.probePos = B(...cfg.probe); cfg.centerV = B(cfg.center[0], cfg.center[1], 0);
 }
@@ -187,6 +208,34 @@ function towelTexture() {   // white towelling with thin grey stripes (like the 
   g.fillStyle = '#c9c8c4'; for (const y of [0.2, 0.7]) g.fillRect(0, y * W, W, 0.04 * W);
   return canvasTex(c, 0.16, true);
 }
+const roofTiles = tileSet({ size: 1.2, w: 0.24, h: 0.3, offset: 0.5, base: [146, 78, 54], vary: 16, groutCol: '#3c2219', grout: 0.012, nrm: 1.0 });   // terracotta, seen below the windows
+function ribTexture() {   // ribbed (waffle-ish) white coverlet: a normal map of fine raised ribs
+  const W = 256; const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
+  g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, W, W);
+  for (let i = 0; i < 16; i++) {
+    const x = (i / 16) * W;
+    g.fillStyle = 'rgb(88,128,235)'; g.fillRect(x, 0, W / 64, W);
+    g.fillStyle = 'rgb(168,128,235)'; g.fillRect(x + W / 32, 0, W / 64, W);
+  }
+  return canvasTex(c, 0.12, false);
+}
+function knitTexture() {   // caramel chunky knit: rows of V stitches
+  const W = 512; const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
+  g.fillStyle = '#7d4a26'; g.fillRect(0, 0, W, W);
+  const cols = 8, rows = 10, sw = W / cols, sh = W / rows;
+  for (let j = -1; j <= rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      for (const sgn of [-1, 1]) {
+        const cx = i * sw + sw / 2 + sgn * sw * 0.22, cy = j * sh + sh * 0.55;
+        g.save(); g.translate(cx, cy); g.rotate(sgn * -0.5);
+        const gr = g.createRadialGradient(0, -sh * 0.12, 1, 0, 0, sh * 0.62);
+        gr.addColorStop(0, '#c98d58'); gr.addColorStop(0.6, '#a8693a'); gr.addColorStop(1, '#7d4a26');
+        g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, sw * 0.27, sh * 0.62, 0, 0, Math.PI * 2); g.fill(); g.restore();
+      }
+    }
+  }
+  return canvasTex(c, 0.22, true);
+}
 const mosaic = tileSet({ size: 0.3, w: 0.02, h: 0.15, base: [140, 141, 137], vary: 9, groutCol: '#8f908c', grout: 0.0025, nrm: 0.9 });   // grey finger mosaic
 function frostedTexture() {
   const W = 256; const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d');
@@ -275,10 +324,21 @@ const BASE = {
   // existing house floorboards (living room beyond the laundry door): run east-west, unlike the new rooms
   M_FloorLiving: std({ map: loadTex('floor_c.webp', { size: 0.95 }), normalMap: loadTex('floor_n.webp', { srgb: false, size: 0.95 }), roughnessMap: loadTex('floor_r.webp', { srgb: false, size: 0.95 }), roughness: 1.0, normalScale: new THREE.Vector2(0.6, 0.6) }),
   M_Towel: std({ color: '#ffffff', map: towelTexture(), normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.15 }), roughness: 1.0, normalScale: new THREE.Vector2(0.8, 0.8) }),
+  // master bedroom (finishes follow the existing parents' retreat)
+  M_LoopCarpet: std({ color: '#fbf6ee', map: loadTex('carpet_c.webp', { size: 0.6 }), normalMap: loadTex('rug_n.webp', { srgb: false, size: 0.6 }), roughness: 1.0, normalScale: new THREE.Vector2(0.6, 0.6) }),
+  M_Joinery: std({ color: '#f3f2ee', roughness: 0.38 }),
+  M_Linen: std({ color: '#f5f3ee', normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.25 }), roughness: 0.95, normalScale: new THREE.Vector2(0.5, 0.5) }),
+  M_Quilt: std({ color: '#f2f0ea', normalMap: ribTexture(), roughness: 0.95, normalScale: new THREE.Vector2(1.0, 1.0) }),
+  M_Throw: std({ color: '#ffffff', map: knitTexture(), normalMap: loadTex('boucle_n.webp', { srgb: false, size: 0.2 }), roughness: 1.0, normalScale: new THREE.Vector2(1.4, 1.4) }),
+  M_Headboard: std({ color: '#dedbd4', map: loadTex('sofa_c.webp', { size: 0.4 }), normalMap: loadTex('sofa_n.webp', { srgb: false, size: 0.4 }), roughness: 0.95 }),
+  M_BoucleCaramel: std({ color: '#b77c4d', map: loadTex('boucle_c.webp', { size: 0.3 }), normalMap: loadTex('boucle_n.webp', { srgb: false, size: 0.3 }), roughness: 1.0, normalScale: new THREE.Vector2(1.2, 1.2) }),
+  M_Shade: std({ color: '#f4f1ea', normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.2 }), roughness: 0.9, emissive: '#fff4e2', emissiveIntensity: 0.0 }),
+  M_Fan: std({ color: '#f4f4f2', roughness: 0.38 }),
+  M_RoofTile: std({ map: roofTiles.map, normalMap: roofTiles.nrm, roughness: 0.75, normalScale: new THREE.Vector2(0.8, 0.8) }),
 };
 BASE.M_Glass.envMapIntensity = 1.0;
 // on baked (lightmapped) surfaces the probe only adds reflections: keep them subtle on matte paint & fabric
-const SPEC_SCALE = { M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
+const SPEC_SCALE = { M_LoopCarpet: 0.35, M_Joinery: 0.6, M_Linen: 0.35, M_Quilt: 0.35, M_Throw: 0.3, M_Headboard: 0.4, M_BoucleCaramel: 0.4, M_RoofTile: 0.5, M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
   M_WallTile: 0.6, M_Mosaic: 0.5, M_StoneFloor: 0.35, M_GreyStone: 0.5, M_Vanity: 0.3, M_Towel: 0.3 };
 const PROBE_LIT = new Set(['M_Carpet']);   // lightmapped groups, but lit by the reflection probe instead (islands too small to bake cleanly)
 
@@ -315,7 +375,7 @@ function loadLightmaps(urls) {
   }
   return out;
 }
-const LMTEX = { kitchen: loadLightmaps(LM), laundry: loadLightmaps(LLM) };   // queued now, with everything else
+const LMTEX = { kitchen: loadLightmaps(LM), laundry: loadLightmaps(LLM), master: loadLightmaps(MLM) };   // queued now, with everything else
 const HAVE_LM = Object.keys(LM).length > 0;
 if (!HAVE_LM) {
   scene.add(new THREE.HemisphereLight('#ffffff', '#b8a58c', 2.2));
@@ -340,7 +400,7 @@ const EXPOSURE_EYE = ROOMS.kitchen.exposure.eye;
 const viewExposure = (n) => {
   if (!HAVE_LM) return 1.0;
   const e = R.cfg.exposure;
-  return n === 'dollhouse' ? e.doll : (n === 'deck' && e.deck ? e.deck : e.eye);
+  return n === 'dollhouse' ? e.doll : (e[n] || e.eye);   // a spot can have its own (kitchen deck, walk-in robe)
 };
 const EXT_ENV = 1.6 / EXPOSURE_EYE;
 // self-lit bits of the bath / laundry, scaled to its exposure so they read as bright, not blown out
@@ -356,13 +416,13 @@ function setupRoom(key, gltf) {
   for (const node of r.root.children) {
     const n = node.name;
     const lmgroup = (node.userData && node.userData.lmgroup) || 'NOLM';
-    const exterior = key === 'kitchen' && (n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset'));
+    const exterior = (key === 'kitchen' && (n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset'))) || (key === 'master' && n.startsWith('ROOF_'));
     if (n.startsWith('W_N_')) r.groups.N.push(node);
     else if (n.startsWith('W_S_')) r.groups.S.push(node);
     else if (n.startsWith('W_W_')) r.groups.W.push(node);
     else if (n.startsWith('W_E')) r.groups.E.push(node);
     else if (n.startsWith('LIV_')) r.groups.E.push(node);
-    else if (n.startsWith('CEIL_') || n.startsWith('LIVX_')) r.groups.CEIL.push(node);   // ceiling + living-room glimpse: not in the dollhouse
+    else if (n.startsWith('CEIL_') || n.startsWith('LIVX_') || n.startsWith('STUB_')) r.groups.CEIL.push(node);   // ceiling + glimpses through doors: not in the dollhouse
     if (n.startsWith('DOOR_')) (r.doorNodes = r.doorNodes || {})[n[5]] = node;
     else if (n.startsWith('ROOF_')) r.groups.ROOF.push(node);
     if (n.startsWith('FLOOR_') || n.startsWith('LIV_floor')) r.floorMeshes.push(node);
@@ -386,19 +446,20 @@ function setupRoom(key, gltf) {
   if (cfg.tweak) cfg.tweak();
   if (cfg.door) { hangDoors(r, cfg.door); buildDoorArcs(r, cfg.door); }
   scene.add(r.root);
-  r.dims = buildDims(cfg.dims);
+  r.dims = buildDims(cfg.dims, cfg.floorZ || 0);
   r.markers = cfg.spots.slice(1).map(([name, label], i) => {
     const el = document.createElement('button'); el.className = 'marker'; el.textContent = i + 1; el.title = label;
     el.onclick = () => setView(name); document.getElementById('app').appendChild(el);
-    const p = cfg.views[name].pos.clone(); p.y = 0.02;
+    const p = cfg.views[name].pos.clone(); p.y = (cfg.floorZ || 0) + 0.02;
     return { el, p };
   });
   rooms[key] = r;
 }
 const loadGLB = (url) => new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
-Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl)]).then(async ([k, l]) => {
+Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl), loadGLB(masterUrl)]).then(async ([k, l, m]) => {
   setupRoom('kitchen', k);
   setupRoom('laundry', l);
+  setupRoom('master', m);
   setDoor({});
   skybox = new GroundedSkybox(bgTex, 2.2, 90);
   skybox.position.y = -0.35 + 2.2;
@@ -410,7 +471,7 @@ Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl)]).then(async ([k, l]) => {
   const h = readHash();
   applyState({ view: h.view }, false);
   await whenIdle();
-  updateProbe('laundry'); updateProbe('kitchen');
+  updateProbe('laundry'); updateProbe('master'); updateProbe('kitchen');
   setRoom(h.room || 'kitchen', h.view);
   document.getElementById('loading').classList.add('done');
   invalidate();
@@ -724,7 +785,7 @@ function writeHash() {
 document.getElementById('btn-photo').onclick = () => {
   renderer.render(scene, camera);
   const a = document.createElement('a');
-  a.download = `our-new-${state.room === 'kitchen' ? 'kitchen' : 'bath-laundry'}-${state.view}.png`;
+  a.download = `our-new-${{ kitchen: 'kitchen', laundry: 'bath-laundry', master: 'master-bedroom' }[state.room]}-${state.view}.png`;
   a.href = renderer.domElement.toDataURL('image/png'); a.click();
 };
 document.getElementById('btn-vmin').onclick = (e) => { e.stopPropagation(); document.getElementById('views').classList.toggle('min'); };
@@ -760,7 +821,7 @@ function labelSprite(text) {
   sp.userData.aspect = w / h; sp.renderOrder = 20; sp.scale.set(0.001, 0.001, 1);
   return sp;
 }
-function buildDims(list) {
+function buildDims(list, fz = 0) {
   const root = new THREE.Group(); root.visible = false; scene.add(root);
   const groups = {}, labels = [];
   for (const d of list) {
@@ -770,14 +831,15 @@ function buildDims(list) {
     const dir = b.clone().sub(a).normalize();
     // tick direction: perpendicular, horizontal for horizontal dims, along x/z for vertical dims
     let tick = d.vert ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(dir).normalize();
-    if (!d.vert && d.a[2] > 0.3 && d.a[2] < 2.0) tick = new THREE.Vector3(0, 1, 0);
+    const ha = d.a[2] - fz;   // height above this room's floor
+    if (!d.vert && ha > 0.3 && ha < 2.0) tick = new THREE.Vector3(0, 1, 0);
     const tl = 0.07;
     const P = groups[key].pos;
     P.push(...a.toArray(), ...b.toArray());
     for (const e of [a, b]) { P.push(...e.clone().addScaledVector(tick, -tl).toArray(), ...e.clone().addScaledVector(tick, tl).toArray()); }
     const sp = labelSprite(d.t);
     const mid = a.clone().add(b).multiplyScalar(0.5);
-    mid.y += d.a[2] < 0.1 && !d.vert ? 0.16 : (d.a[2] > 2.5 && !d.vert ? -0.13 : 0.07);
+    mid.y += ha < 0.1 && !d.vert ? 0.16 : (ha > 2.5 && !d.vert ? -0.13 : 0.07);
     if (d.vert) mid.x += 0.02;
     sp.position.copy(mid); sp.userData.anchor = mid.clone(); sp.userData.key = key; groups[key].group.add(sp); labels.push(sp);
   }

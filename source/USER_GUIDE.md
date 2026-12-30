@@ -17,7 +17,8 @@
 - **Measurements** (left-hand menu, or press M): about 40 key dimensions, including room size, openings, ceiling, island, bench depths and heights, walkways, sink, cooktop, fridge space, table, sofa and rug. Labels that would overlap hide automatically; rotate or zoom in to see more. At eye height it shows the ones near you.
 - **Keyboard:** keys 0–6 jump between views.
 - **If it feels slow:** untick "High quality" (bottom of the menu).
-- **Two rooms:** the toggle at the top of the menu switches between **Kitchen & family** and **Bath & laundry**. Each has its own dollhouse, numbered spots and measurements.
+- **Three rooms:** the toggle at the top of the menu switches between **Kitchen & family**, **Bath & laundry** and **Master Bedroom**. Each has its own dollhouse, numbered spots and measurements.
+- **Eye height:** the standing spots are at the eye level of someone 1.8 m tall (1.68 m).
 
 ## What it's based on
 - **Layout:** the DA drawings (Romeocad, A-05 proposed ground floor plan, plus the sections and elevations).
@@ -49,5 +50,12 @@
   - Washer and dryer stacked in a built-in tower (no cupboard above it), and a deep stainless laundry tub, with soft grey cupboards and brass handles (no overhead cupboards).
   - The door from the living room is a white 1930s-style panelled door (one tall panel over three) with a dark antique knob, swinging into the laundry. In the menu: **Door** shows it closed or open, and **Hinges** switches which side it's hung on. A dotted line on the floor shows its swing. Hung on the washer side it can only open about 69° before it hits the washer/dryer, so the vanity side is the one that works.
   - Through the open door you can see a glimpse of the living room (existing floorboards). The downlights are shown switched on.
+
+- **Master bedroom** (upstairs, A-07, with the roof from sections A-14 / A-15):
+  - Ceiling raked all the way up to the peak: walls 2.175 m high, rising at 15° from the north wall (behind the bed) to a ridge about 1.2 m in from the south wall, 3.04 m at the peak, then a short steeper slope down to the big south window.
+  - Walk-in robe with its own small gable (peak about 2.84 m) and window: open white shelving and hanging both sides, drawers, brass rails, a full-length mirror, and a cavity sliding door (shown open).
+  - Windows as drawn: the 3 m south window (W-07), the existing study window (EW-18), two high windows over the bed head, one high in the west gable, and one in the robe. White frames with glazing bars and white roller blinds, rolled up.
+  - Cream loop-pile carpet like the stairs. Queen bed in the colours of the existing parents' retreat (pale grey upholstered bedhead, white linen, caramel cushions and throw), white bedside tables and lamps, a round armchair by the big window, a white ceiling fan over the bed. Daylight only: the lights are off.
+  - The bedroom door from the landing (the same 1930s door) is shown open, with a glimpse of the landing.
 
 Furniture, styling and the garden are generic, so treat finishes as indicative only. Textures and models are CC0, from ambientCG and Poly Haven.
