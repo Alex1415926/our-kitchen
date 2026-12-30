@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
   await page.mouse.move(5, 5); await page.waitForTimeout(500);
   await page.click('#rooms button[data-room="master"]'); await page.waitForTimeout(1500);
   await page.screenshot({ path: `${outdir}/m_dollhouse.png` });
-  const views = only ? only.split(',') : ['door', 'bed', 'window', 'robe'];
+  const views = only ? only.split(',') : ['door', 'bed', 'window', 'desk', 'robe'];
   for (const v of views) {
     await page.click(`#viewlist button[data-view="${v}"]`); await page.waitForTimeout(2400);
     await page.screenshot({ path: `${outdir}/m_${v}.png` });

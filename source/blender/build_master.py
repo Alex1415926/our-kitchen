@@ -92,7 +92,14 @@ for n, c, r, mt in (('M_Wall', '#f1efea', 0.9, 0), ('M_WallCut', '#3a3836', 0.9,
                     ('M_Downlight', '#f2f2f2', 0.4, 0), ('M_Brass', '#c9a76a', 0.3, 1), ('M_BlackMetal', '#1b1b1b', 0.4, 0.6),
                     ('M_Mirror', '#d8d8d8', 0.02, 1), ('M_DoorPaint', '#f3f2ee', 0.3, 0), ('M_DoorPanel', '#e6e4de', 0.3, 0),
                     ('M_Kick', '#2c2b2a', 0.6, 0), ('M_RoofTile', '#8c4a33', 0.8, 0), ('M_Soil', '#3a2c22', 1.0, 0),
-                    ('M_Fence', '#7a6550', 0.85, 0)):
+                    ('M_Fence', '#7a6550', 0.85, 0),
+                    # timber bed / bedside tables (honey), desk + chair (light oak), laptop
+                    ('M_Pine', '#c98a4a', 0.5, 0), ('M_LightWood', '#c9a57a', 0.5, 0), ('M_Laptop', '#b9bcc0', 0.35, 0.6),
+                    ('M_LaptopScreen', '#dfe6ee', 0.2, 0),
+                    # the suburb outside
+                    ('M_Lawn', '#5e7d3c', 1.0, 0), ('M_Brick', '#8a4b36', 0.9, 0), ('M_Render', '#e6dfd2', 0.9, 0),
+                    ('M_RoofGrey', '#4d4f52', 0.8, 0), ('M_HouseWindow', '#202428', 0.1, 0), ('M_Foliage', '#4d6a36', 1.0, 0),
+                    ('M_Bark', '#6a5848', 1.0, 0), ('M_Deck', '#8a6a4a', 0.8, 0)):
     mat(n, c, r, mt)
 mat('M_Glass', '#ffffff', 0.0, 0.0, 0.15)
 CUT = 'M_WallCut'
@@ -102,7 +109,7 @@ def col(name):
     if name not in COLS:
         c = bpy.data.collections.new(name); scene.collection.children.link(c); COLS[name] = c
     return COLS[name]
-for n in ('LM_M_SHELL', 'LM_M_FIT', 'LM_M_EXT', 'NOLM', 'BAKEONLY'):
+for n in ('LM_M_SHELL', 'LM_M_FIT', 'LM_M_EXT', 'LM_M_OUT', 'LM_M_GROUND', 'NOLM', 'BAKEONLY'):
     col(n)
 
 
@@ -450,52 +457,74 @@ for nm, a in (('w', (WIRO[0] - 0.09, WIRO[0])), ('e', (WIRO[1], WIRO[1] + 0.09))
     zt = (0, WIRO[3]) if nm != 't' else (WIRO[3], WIRO[3] + 0.09)
     box(f'B_robe_arch_{nm}', a[0], a[1], YWs0 - 0.02, YWs0, F + zt[0], F + zt[1], 'M_Trim', 'NOLM')
 
-# ----------------------------------------------------------------- walk-in robe fit-out: open white joinery both sides, brass rails
-RD = 0.60
-RY0, RY1 = YWs1 + 0.50, YWn0              # robes stop short of the entrance (room for the mirror)
-Y0i, Y1i = RY0 + 0.019, RY1 - 0.019       # between the end panels
-for side, (x0, x1) in (('w', (XA1, XA1 + RD)), ('e', (XE0 - RD, XE0))):
-    for y0 in (RY0, Y1i):                # end panels
-        box(f'B_rb{side}_end{int(y0*100)}', x0, x1, y0, y0 + 0.019, F, F + 1.975, 'M_Joinery', 'LM_M_FIT')
-    box(f'B_rb{side}_top', x0, x1, Y0i, Y1i, F + 1.95, F + 1.975, 'M_Joinery', 'LM_M_FIT')
-    kx0, kx1 = (x0, x1 - 0.05) if side == 'w' else (x0 + 0.05, x1)
-    box(f'B_rb{side}_kick', kx0, kx1, Y0i, Y1i, F, F + 0.10, 'M_Joinery', 'LM_M_FIT')
-    rx = (x0 + x1) / 2
-    if side == 'w':                       # long hanging over a shoe shelf
-        ycyl('B_rbw_rail', Y0i, Y1i, rx, F + 1.88, 0.012, 'M_Brass', seg=16)
-        box('B_rbw_shoe1', x0, x1, Y0i, Y1i, F + 0.28, F + 0.30, 'M_Joinery', 'LM_M_FIT')
-        box('B_rbw_shoe0', x0, x1, Y0i, Y1i, F + 0.10, F + 0.12, 'M_Joinery', 'LM_M_FIT')
-    else:                                 # drawers + shelves to the south, double hanging to the north
-        ym = RY0 + 1.0
-        box('B_rbe_drawers', x0 + 0.02, x1, Y0i, ym, F + 0.10, F + 0.86, 'M_Joinery', 'LM_M_FIT', skip=('nx',))
-        for k in range(4):
-            z0 = 0.10 + k * 0.19
-            box(f'B_rbe_dr{k}', x0, x0 + 0.02, Y0i + 0.003, ym - 0.003, F + z0 + 0.003, F + z0 + 0.187, 'M_Joinery', 'LM_M_FIT')
-            ycyl(f'B_rbe_h{k}', (Y0i + ym) / 2 - 0.12, (Y0i + ym) / 2 + 0.12, x0 - 0.012, F + z0 + 0.15, 0.006, 'M_Brass', seg=12)
-            for py in ((Y0i + ym) / 2 - 0.10, (Y0i + ym) / 2 + 0.10):
-                xcyl(f'B_rbe_hp{k}{int(py * 1000)}', x0 - 0.012, x0, py, F + z0 + 0.15, 0.004, 'M_Brass', seg=8)
-        box('B_rbe_bench', x0, x1, Y0i, ym, F + 0.86, F + 0.885, 'M_Joinery', 'LM_M_FIT')
-        for z in (1.25, 1.60):
-            box(f'B_rbe_shelf{int(z*100)}', x0, x1, Y0i, ym, F + z, F + z + 0.02, 'M_Joinery', 'LM_M_FIT')
-        box('B_rbe_div', x0, x1, ym, ym + 0.019, F + 0.10, F + 1.95, 'M_Joinery', 'LM_M_FIT')
-        box('B_rbe_mid', x0, x1, ym + 0.019, Y1i, F + 1.02, F + 1.04, 'M_Joinery', 'LM_M_FIT')
-        ycyl('B_rbe_rail1', ym + 0.019, Y1i, rx, F + 0.95, 0.012, 'M_Brass', seg=16)
-        ycyl('B_rbe_rail2', ym + 0.019, Y1i, rx, F + 1.88, 0.012, 'M_Brass', seg=16)
-# full-length mirror inside, on the south wall beside the entrance
-box('B_mirror_frame', XA1 + 0.08, XA1 + 0.72, YWs1, YWs1 + 0.02, F + 0.22, F + 2.02, 'M_Joinery', 'NOLM')
-box('B_mirror', XA1 + 0.10, XA1 + 0.70, YWs1 + 0.02, YWs1 + 0.024, F + 0.24, F + 2.00, 'M_Mirror', 'NOLM')
+# ----------------------------------------------------------------- walk-in robe fit-out: open white joinery, brass rails
+# Both runs (600 deep) go the full length, entrance wall to window wall. Each has a bank of drawers with shelves over it
+# (nearest the entrance) and double hanging; the left (west) run starts with a full-length mirror bay by the entrance.
+RD, J = 0.60, 0.019
+RY0, RY1 = YWs1, YWn0
+def robe_run(side, x0, x1, bays):
+    s_ = 1 if side == 'w' else -1                       # out of the robe run, towards the walkway
+    xf, xb = (x1, x0) if side == 'w' else (x0, x1)      # front face / back (wall) face
+    for k, y0 in enumerate((RY0, RY1 - J)):
+        box(f'B_rb{side}_end{k}', x0, x1, y0, y0 + J, F, F + 1.975, 'M_Joinery', 'LM_M_FIT')
+    box(f'B_rb{side}_top', x0, x1, RY0 + J, RY1 - J, F + 1.95, F + 1.975, 'M_Joinery', 'LM_M_FIT')
+    kx0, kx1 = min(xb, xf - s_ * 0.05), max(xb, xf - s_ * 0.05)   # plinth, set back 50; one per bay (none under the drawers' base)
+    rx, y = (x0 + x1) / 2, RY0 + J
+    for i, (kind, L) in enumerate(bays):
+        last = i == len(bays) - 1
+        ya, yb = y, (RY1 - J if last else y + L)
+        if not last: box(f'B_rb{side}_div{i}', x0, x1, yb, yb + J, F, F + 1.95, 'M_Joinery', 'LM_M_FIT', skip=('nz',))
+        box(f'B_rb{side}_kick{i}', kx0, kx1, ya, yb, F, F + 0.10, 'M_Joinery', 'LM_M_FIT', skip=('nz', 'pz') if kind == 'drawers' else ('nz',))
+        if kind == 'mirror':      # full-length mirror on the back of the bay, facing the walkway, white frame
+            box(f'B_rb{side}_mframe', min(xb, xb + s_ * 0.012), max(xb, xb + s_ * 0.012), ya + 0.03, yb - 0.03, F + 0.14, F + 1.90, 'M_Joinery', 'NOLM')
+            box(f'B_rb{side}_mirror', min(xb + s_ * 0.012, xb + s_ * 0.016), max(xb + s_ * 0.012, xb + s_ * 0.016), ya + 0.055, yb - 0.055, F + 0.165, F + 1.875, 'M_Mirror', 'NOLM')
+        elif kind == 'drawers':   # four drawers, a bench top and two shelves above
+            fr0, fr1 = sorted((xf, xf - s_ * 0.02))
+            box(f'B_rb{side}_drawers', min(xb, xf - s_ * 0.02), max(xb, xf - s_ * 0.02), ya, yb, F + 0.10, F + 0.86, 'M_Joinery', 'LM_M_FIT',
+                skip=('px', 'nz') if side == 'w' else ('nx', 'nz'))
+            ymid = (ya + yb) / 2
+            for k in range(4):
+                z0 = 0.10 + k * 0.19
+                box(f'B_rb{side}_dr{k}', fr0, fr1, ya + 0.003, yb - 0.003, F + z0 + 0.003, F + z0 + 0.187, 'M_Joinery', 'LM_M_FIT')
+                ycyl(f'B_rb{side}_h{k}', ymid - 0.12, ymid + 0.12, xf + s_ * 0.012, F + z0 + 0.15, 0.006, 'M_Brass', seg=12)
+                for py in (ymid - 0.10, ymid + 0.10):
+                    xcyl(f'B_rb{side}_hp{k}{int(py * 1000)}', min(xf, xf + s_ * 0.012), max(xf, xf + s_ * 0.012), py, F + z0 + 0.15, 0.004, 'M_Brass', seg=8)
+            box(f'B_rb{side}_bench', x0, x1, ya, yb, F + 0.86, F + 0.885, 'M_Joinery', 'LM_M_FIT')
+            for z in (1.25, 1.60):
+                box(f'B_rb{side}_shelf{int(z * 100)}', x0, x1, ya, yb, F + z, F + z + 0.02, 'M_Joinery', 'LM_M_FIT')
+        else:                     # double hanging
+            box(f'B_rb{side}_mid{i}', x0, x1, ya, yb, F + 1.02, F + 1.04, 'M_Joinery', 'LM_M_FIT')
+            ycyl(f'B_rb{side}_rail{i}a', ya, yb, rx, F + 0.95, 0.012, 'M_Brass', seg=16)
+            ycyl(f'B_rb{side}_rail{i}b', ya, yb, rx, F + 1.88, 0.012, 'M_Brass', seg=16)
+        y = yb + J
+robe_run('w', XA1, XA1 + RD, [('mirror', 0.55), ('drawers', 1.0), ('hang', 0)])
+robe_run('e', XE0 - RD, XE0, [('drawers', 1.0), ('hang', 0)])
 
-# ----------------------------------------------------------------- bed (queen 1,530 x 2,030) and bedside, in the retreat's colours
+# ----------------------------------------------------------------- bed (queen 1,530 x 2,030) in honey timber like the owner's photo: square
+# posts, slatted bedhead, low footboard; matching three-drawer bedside tables and small cream lamps. Bedding as before.
 BX = (W04[1] + W05[0]) / 2                 # centred between the two high windows
 BW, BL = 1.53, 2.03
-HB0 = YN - 0.085                           # headboard front face
+HB0 = YN - 0.085                           # mattress head end / inside face of the bedhead
 bx0, bx1, by0, by1 = BX - BW / 2, BX + BW / 2, HB0 - BL, HB0
-add_bevel(box('B_bed_base', bx0 + 0.01, bx1 - 0.01, by0 + 0.01, by1, F + 0.005, F + 0.38, 'M_Linen', 'LM_M_FIT'), 0.01, 2)   # white valance
-add_bevel(box('B_bed_matt', bx0, bx1, by0, by1, F + 0.38, F + 0.60, 'M_Linen', 'NOLM'), 0.04, 4)
+P_ = 0.07                                  # post size
+px0, px1 = bx0 - 0.05, bx1 + 0.05          # outside faces of the posts
+for k, (xa, ya, top) in enumerate(((px0, HB0, 1.25), (px1 - P_, HB0, 1.25), (px0, by0 - P_, 0.52), (px1 - P_, by0 - P_, 0.52))):
+    add_bevel(box(f'B_bed_post{k}', xa, xa + P_, ya, ya + P_, F, F + top, 'M_Pine', 'LM_M_FIT'), 0.006, 2)
+for k, xa in enumerate((px0 + 0.015, px1 - 0.045)):          # side rails
+    box(f'B_bed_rail{k}', xa, xa + 0.03, by0, HB0, F + 0.24, F + 0.42, 'M_Pine', 'LM_M_FIT')
+hy0, hy1 = HB0 + 0.015, HB0 + 0.055                           # bedhead: top and bottom rails with vertical slats
+box('B_bed_head_top', px0 + P_, px1 - P_, hy0 - 0.005, hy1 + 0.005, F + 1.13, F + 1.21, 'M_Pine', 'LM_M_FIT')
+box('B_bed_head_bot', px0 + P_, px1 - P_, hy0, hy1, F + 0.50, F + 0.58, 'M_Pine', 'LM_M_FIT')
+NS = 11
+for k in range(NS):
+    sx = px0 + P_ + (px1 - px0 - 2 * P_) * (k + 0.5) / NS
+    box(f'B_bed_slat{k}', sx - 0.02, sx + 0.02, hy0 + 0.01, hy1 - 0.01, F + 0.58, F + 1.13, 'M_Pine', 'LM_M_FIT')
+box('B_bed_foot', px0 + P_, px1 - P_, by0 - 0.055, by0 - 0.015, F + 0.28, F + 0.45, 'M_Pine', 'LM_M_FIT')
+add_bevel(box('B_bed_matt', bx0, bx1, by0, by1, F + 0.36, F + 0.60, 'M_Linen', 'NOLM'), 0.04, 4)
 add_bevel(box('B_bed_quilt', bx0 - 0.03, bx1 + 0.03, by0 - 0.03, by1 - 0.45, F + 0.36, F + 0.635, 'M_Quilt', 'LM_M_FIT'), 0.05, 5)   # ribbed white coverlet
 for k, x in enumerate((BX - 0.38, BX + 0.38)):
     add_bevel(box(f'B_pillow{k}', x - 0.35, x + 0.35, by1 - 0.42, by1 - 0.06, F + 0.60, F + 0.74, 'M_Linen', 'NOLM'), 0.06, 5)
-    o = add_bevel(box(f'B_euro{k}', x - 0.32, x + 0.32, by1 - 0.26, by1 - 0.12, F + 0.62, F + 1.20, 'M_Quilt', 'NOLM'), 0.06, 5)
+    o = add_bevel(box(f'B_euro{k}', x - 0.32, x + 0.32, by1 - 0.26, by1 - 0.12, F + 0.62, F + 1.02, 'M_Quilt', 'NOLM'), 0.06, 5)
     piv = Vector((x, by1 - 0.19, F + 0.62)); o.matrix_world = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-10), 4, 'X') @ Matrix.Translation(-piv) @ o.matrix_world
 for k, (x, w, h, m, tilt) in enumerate(((BX - 0.42, 0.46, 0.46, 'M_BoucleCaramel', 8), (BX + 0.02, 0.42, 0.40, 'M_Headboard', -6), (BX + 0.44, 0.46, 0.46, 'M_BoucleCaramel', -10))):
     o = add_bevel(box(f'B_cush{k}', x - w / 2, x + w / 2, by1 - 0.44, by1 - 0.30, F + 0.66, F + 0.66 + h, m, 'NOLM'), 0.07, 5)
@@ -507,33 +536,64 @@ tw, tz = 0.03, F + 0.685
 outline = [(bx0 - 0.085, F + 0.30), (bx0 - 0.055, F + 0.30), (bx0 - 0.04, tz - tw), (bx1 + 0.04, tz - tw), (bx1 + 0.055, F + 0.30),
            (bx1 + 0.085, F + 0.30), (bx1 + 0.07, tz), (bx0 - 0.07, tz)]
 prism_y('B_throw', outline, TY0, TY1, 'M_Throw', 'LM_M_FIT')
-# upholstered pale-grey headboard with a rounded top
-def rrect(x0, x1, z0, z1, r, n=8):
-    pts = [(x0, z0), (x1, z0)]
-    for cx, a0 in ((x1 - r, 0.0), (x0 + r, math.pi / 2)):
-        pts += [(cx + r * math.cos(a0 + math.pi / 2 * i / n), z1 - r + r * math.sin(a0 + math.pi / 2 * i / n)) for i in range(n + 1)]
-    return pts
-add_bevel(prism_y('B_headboard', rrect(BX - 0.84, BX + 0.84, F + 0.30, F + 1.30, 0.16), HB0, YN - 0.005, 'M_Headboard', 'LM_M_FIT'), 0.025, 3)
-# bedside tables + lamps (white base, white drum shade)
-for k, x in enumerate((bx0 - 0.32, bx1 + 0.32)):
-    add_bevel(box(f'B_bst{k}', x - 0.23, x + 0.23, YN - 0.43, YN - 0.02, F, F + 0.55, 'M_Joinery', 'LM_M_FIT'), 0.008, 2)
-    box(f'B_bst{k}_line', x - 0.21, x + 0.21, YN - 0.433, YN - 0.43, F + 0.40, F + 0.402, 'M_Kick', 'NOLM')
-    cyl(f'B_bst{k}_knob', x, YN - 0.44, F + 0.465, F + 0.485, 0.012, 'M_Brass', seg=12)
-    cyl(f'B_lamp{k}_base', x, YN - 0.22, F + 0.55, F + 0.82, 0.065, 'M_Ceramic', seg=32)
-    cyl(f'B_lamp{k}_shade', x, YN - 0.22, F + 0.80, F + 1.02, 0.17, 'M_Shade', seg=40)
-# round boucle armchair by the big window, facing the bed
-def tub_chair(name, cx, cy, rot):
-    obs = []
-    obs.append(add_bevel(cyl(f'{name}_base', cx, cy, F + 0.10, F + 0.38, 0.36, 'M_Boucle', 'NOLM', seg=40), 0.05, 4))
-    obs.append(add_bevel(cyl(f'{name}_seat', cx, cy + 0.03, F + 0.38, F + 0.47, 0.30, 'M_Boucle', 'NOLM', seg=40), 0.045, 4))
-    obs.append(add_bevel(ring(f'{name}_back', cx, cy, F + 0.38, F + 0.74, 0.26, 0.38, -40, 220, 'M_Boucle', 'NOLM', seg=48), 0.05, 4))
-    for a in (45, 135, 225, 315):
-        obs.append(cyl(f'{name}_leg{a}', cx + 0.27 * math.cos(math.radians(a)), cy + 0.27 * math.sin(math.radians(a)), F, F + 0.10, 0.015, 'M_BlackMetal', 'NOLM', seg=10))
-    o = add_bevel(box(f'{name}_cush', cx - 0.2, cx + 0.2, cy + 0.2, cy + 0.32, F + 0.47, F + 0.82, 'M_Sofa', 'NOLM'), 0.05, 5)
-    piv = Vector((cx, cy + 0.26, F + 0.47)); o.matrix_world = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-14), 4, 'X') @ Matrix.Translation(-piv) @ o.matrix_world
-    obs.append(o)
-    rotate_about(obs, cx, cy, rot)
-tub_chair('B_chair', 3.80, 1.85, 225)
+# bedside tables: three-drawer chests (450 x 400 x 625) with round wooden knobs; small lamps with cream drum shades
+for k, x in enumerate((px0 - 0.27, px1 + 0.27)):
+    t0, t1 = YN - 0.42, YN - 0.02
+    box(f'B_bst{k}_plinth', x - 0.205, x + 0.205, t0 + 0.03, t1 - 0.01, F, F + 0.06, 'M_Pine', 'LM_M_FIT', skip=('nz',))
+    box(f'B_bst{k}_body', x - 0.215, x + 0.215, t0 + 0.018, t1, F + 0.06, F + 0.60, 'M_Pine', 'LM_M_FIT', skip=('ny', 'nz'))
+    add_bevel(box(f'B_bst{k}_top', x - 0.225, x + 0.225, t0, t1 + 0.005, F + 0.60, F + 0.625, 'M_Pine', 'LM_M_FIT'), 0.008, 2)
+    for d in range(3):
+        za, zb = 0.065 + d * 0.178, 0.065 + (d + 1) * 0.178 - 0.006
+        box(f'B_bst{k}_dr{d}', x - 0.205, x + 0.205, t0, t0 + 0.018, F + za, F + zb, 'M_Pine', 'LM_M_FIT')
+        for kx in (x - 0.105, x + 0.105):
+            ycyl(f'B_bst{k}_kn{d}{int(kx * 1000)}', t0 - 0.022, t0, kx, F + (za + zb) / 2, 0.016, 'M_Pine', seg=16)
+    cyl(f'B_lamp{k}_base', x, YN - 0.24, F + 0.625, F + 0.77, 0.055, 'M_Ceramic', seg=32)
+    cyl(f'B_lamp{k}_stem', x, YN - 0.24, F + 0.77, F + 0.80, 0.009, 'M_Brass', seg=12)
+    cyl(f'B_lamp{k}_shade', x, YN - 0.24, F + 0.79, F + 0.95, 0.105, 'M_Shade', seg=40)
+
+# ----------------------------------------------------------------- desk in the corner by the old study window (EW-18), the first thing on
+# your left through the bedroom door: light timber desk (1,400 x 600) and chair, an open laptop, a mug and a notebook
+DX0, DX1 = XB - 0.02 - 1.40, XB - 0.02
+DY0, DY1 = YS + 0.02, YS + 0.62
+DZ = F + 0.75
+add_bevel(box('B_desk_top', DX0, DX1, DY0, DY1, DZ - 0.03, DZ, 'M_LightWood', 'LM_M_FIT'), 0.004, 2)
+for k, (lx, ly) in enumerate(((DX0 + 0.03, DY0 + 0.03), (DX1 - 0.03, DY0 + 0.03), (DX0 + 0.03, DY1 - 0.03), (DX1 - 0.03, DY1 - 0.03))):
+    box(f'B_desk_leg{k}', lx - 0.022, lx + 0.022, ly - 0.022, ly + 0.022, F, DZ - 0.03, 'M_LightWood', 'LM_M_FIT')
+box('B_desk_apf', DX0 + 0.052, DX1 - 0.052, DY1 - 0.045, DY1 - 0.025, DZ - 0.11, DZ - 0.03, 'M_LightWood', 'LM_M_FIT')
+box('B_desk_apb', DX0 + 0.052, DX1 - 0.052, DY0 + 0.025, DY0 + 0.045, DZ - 0.11, DZ - 0.03, 'M_LightWood', 'LM_M_FIT')
+for k, ax in enumerate((DX0 + 0.02, DX1 - 0.04)):
+    box(f'B_desk_aps{k}', ax, ax + 0.02, DY0 + 0.052, DY1 - 0.052, DZ - 0.11, DZ - 0.03, 'M_LightWood', 'LM_M_FIT')
+def place(obs, x, y, deg):
+    M = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(deg), 4, 'Z')
+    for o in obs: o.matrix_world = M @ o.matrix_world
+# timber chair (built facing -Y, i.e. towards the desk and window), pulled out a little and turned slightly
+ch = [add_bevel(box('B_chair_seat', -0.215, 0.215, -0.21, 0.21, F + 0.43, F + 0.46, 'M_LightWood', 'NOLM'), 0.006, 2)]
+for k, (lx, ly) in enumerate(((-0.19, -0.185), (0.19, -0.185), (-0.19, 0.185), (0.19, 0.185))):
+    top = 0.43 if ly < 0 else 0.88
+    ch.append(box(f'B_chair_leg{k}', lx - 0.0175, lx + 0.0175, ly - 0.0175, ly + 0.0175, F, F + top, 'M_LightWood', 'NOLM'))
+ch.append(box('B_chair_toprail', -0.1725, 0.1725, 0.175, 0.195, F + 0.78, F + 0.86, 'M_LightWood', 'NOLM'))
+for k, sx in enumerate((-0.09, 0.0, 0.09)):
+    ch.append(box(f'B_chair_slat{k}', sx - 0.02, sx + 0.02, 0.178, 0.192, F + 0.46, F + 0.78, 'M_LightWood', 'NOLM'))
+for k, lx in enumerate((-0.19, 0.19)):
+    ch.append(box(f'B_chair_rung{k}', lx - 0.012, lx + 0.012, -0.1675, 0.1675, F + 0.15, F + 0.18, 'M_LightWood', 'NOLM'))
+place(ch, (DX0 + DX1) / 2 - 0.05, DY1 + 0.26, 7)
+# open laptop: base on the desk, lid leaning back towards the window, the screen (a document) facing the chair
+LX, LY = (DX0 + DX1) / 2 - 0.05, DY0 + 0.33
+box('B_laptop_base', LX - 0.155, LX + 0.155, LY - 0.1075, LY + 0.1075, DZ, DZ + 0.016, 'M_Laptop', 'NOLM')
+box('B_laptop_keys', LX - 0.135, LX + 0.135, LY - 0.09, LY + 0.02, DZ + 0.016, DZ + 0.0175, 'M_Kick', 'NOLM')
+box('B_laptop_pad', LX - 0.05, LX + 0.05, LY + 0.035, LY + 0.095, DZ + 0.016, DZ + 0.017, 'M_HouseWindow', 'NOLM')
+lid = [box('B_laptop_lid', -0.155, 0.155, -0.006, 0.0, 0.0, 0.205, 'M_Laptop', 'NOLM')]
+bm = bmesh.new()
+for p in ((-0.145, 0.0005, 0.012), (0.145, 0.0005, 0.012), (0.145, 0.0005, 0.195), (-0.145, 0.0005, 0.195)): bm.verts.new(p)
+f = bm.faces.new(bm.verts); bm.normal_update()
+if f.normal.y < 0: f.normal_flip()
+lid.append(mesh_from_bm('B_laptop_screen', bm, 'M_LaptopScreen', 'NOLM', uv=lambda co: ((co.x + 0.145) / 0.29, (co.z - 0.012) / 0.183)))
+for o in lid: o.matrix_world = Matrix.Translation((LX, LY - 0.1075, DZ + 0.016)) @ Matrix.Rotation(math.radians(18), 4, 'X') @ o.matrix_world
+cyl('B_mug', DX1 - 0.28, DY0 + 0.40, DZ, DZ + 0.095, 0.042, 'M_Ceramic', seg=24)
+box('B_mug_handle', DX1 - 0.238, DX1 - 0.222, DY0 + 0.393, DY0 + 0.407, DZ + 0.02, DZ + 0.075, 'M_Ceramic', 'NOLM')
+nb = [box('B_notebook', -0.105, 0.105, -0.15, 0.15, DZ, DZ + 0.014, 'M_Kick', 'NOLM')]
+place(nb, DX0 + 0.30, DY0 + 0.30, 12)
+
 # white ceiling fan (with light) over the bed, hung from the raked ceiling
 FX, FY = BX, 4.10
 fc = F + ceil_z(FY); hub = fc - 0.33
@@ -555,7 +615,7 @@ cyl('B_dl_robe', XWC, 6.10, F + WIRP - 0.006, F + WIRP, 0.045, 'M_Downlight', 'N
 
 # ----------------------------------------------------------------- outside: the lower tiled roofs seen from the windows
 TILE_Z0, TILE_ZW = 2.88, F + 0.60          # ground-floor eave height / where the roof meets the first-floor walls
-quad('ROOF_s', [(XWo - 0.45, -0.73, TILE_Z0), (XB + 0.116, -0.73, TILE_Z0), (XB + 0.116, YSo, TILE_ZW), (XWo - 0.45, YSo, TILE_ZW)], 'M_RoofTile', 'LM_M_EXT')
+quad('ROOF_s', [(XWo - 0.45, -0.73, TILE_Z0), (12.0, -0.73, TILE_Z0), (12.0, YSo, TILE_ZW), (XWo - 0.45, YSo, TILE_ZW)], 'M_RoofTile', 'LM_M_EXT')
 quad('ROOF_n', [(XWo - 0.45, YNo, TILE_ZW), (XA, YNo, TILE_ZW), (XA, 9.75, TILE_Z0), (XWo - 0.45, 9.75, TILE_Z0)], 'M_RoofTile', 'LM_M_EXT')
 quad('ROOF_n2', [(XA, YWn1, TILE_ZW - (YWn1 - YNo) * (TILE_ZW - TILE_Z0) / (9.75 - YNo)), (XE1 + 1.5, YWn1, TILE_ZW - (YWn1 - YNo) * (TILE_ZW - TILE_Z0) / (9.75 - YNo)),
                  (XE1 + 1.5, 9.75, TILE_Z0), (XA, 9.75, TILE_Z0)], 'M_RoofTile', 'LM_M_EXT')
@@ -567,11 +627,70 @@ box('STUB_wall_s', XE1, SX1, YB - 0.12, YB, F, F + 2.55, 'M_Wall', 'LM_M_EXT', s
 box('STUB_wall_n', XE1, SX1, YWs0, YWs0 + 0.1, F, F + 2.55, 'M_Wall', 'LM_M_EXT', skip=('py', 'nx', 'px', 'pz', 'nz'))
 box('STUB_wall_e', SX1, SX1 + 0.1, YB, YWs0, F, F + 2.55, 'M_Wall', 'LM_M_EXT', skip=('px', 'ny', 'py', 'pz', 'nz'))
 box('STUB_sk', XE1, SX1, YB, YB + 0.016, F, F + SK, 'M_Trim', 'LM_M_EXT', skip=('nz', 'pz'))
-# (bake only) ground and the side fences
-box('EXT_ground', XWo - 8, XE1 + 8, -8, 16, -0.45, -0.35, 'M_Soil', 'BAKEONLY', skip=('nz',))
-box('EXT_fence_s', XWo - 8, XE1 + 8, -1.53, -1.49, -0.35, 1.45, 'M_Fence', 'BAKEONLY')
-box('EXT_fence_n', XWo - 8, XE1 + 8, 13.28, 13.32, -0.35, 1.45, 'M_Fence', 'BAKEONLY')
-
+# ----------------------------------------------------------------- the suburb outside (owner: "generic suburban view with some grass and other houses")
+# Our backyard runs west to a rear fence at X -18, with side fences at Y -1.5 and 13.3 (as in build.py). Around it:
+# single- and two-storey brick and rendered houses with tiled hip roofs, lawns, paling fences and trees. Exported as OUT_
+# (hidden in the dollhouse); houses, fences and the deck in LM_M_OUT, the lawn in LM_M_GROUND, trees and windows probe-lit.
+GZ = -0.35                                  # garden level
+quad('OUT_lawn', [(-48, -48, GZ), (48, -48, GZ), (48, 58, GZ), (-48, 58, GZ)], 'M_Lawn', 'LM_M_GROUND')
+box('OUT_deck', XWo - 3.9, XWo, -0.15, 9.17, GZ, -0.05, 'M_Deck', 'LM_M_OUT', skip=('nz',))
+def fence(name, x0, x1, y0, y1):
+    box(name, x0, x1, y0, y1, GZ, GZ + 1.8, 'M_Fence', 'LM_M_OUT', skip=('nz',))
+fence('OUT_fence_s', -18, 16, -1.53, -1.49); fence('OUT_fence_n', -18, 16, 13.28, 13.32)
+fence('OUT_fence_w', -18.02, -17.98, -17, 29); fence('OUT_fence_s2', -18, 16, -16.52, -16.48); fence('OUT_fence_n2', -18, 16, 28.28, 28.32)
+fence('OUT_fence_r1', -40, -18, 6.98, 7.02); fence('OUT_fence_r2', -40, -18, -9.02, -8.98); fence('OUT_fence_r3', -40, -18, 22.98, 23.02)
+def hip_roof(name, X0, X1, Y0, Y1, z, pitch, m):
+    W, L = X1 - X0, Y1 - Y0; cx, cy = (X0 + X1) / 2, (Y0 + Y1) / 2
+    rz = z + min(W, L) / 2 * math.tan(math.radians(pitch))
+    bm = bmesh.new(); A, B, C, D = (bm.verts.new(p) for p in ((X0, Y0, z), (X1, Y0, z), (X1, Y1, z), (X0, Y1, z)))
+    if L >= W:
+        R0, R1 = bm.verts.new((cx, Y0 + W / 2, rz)), bm.verts.new((cx, Y1 - W / 2, rz))
+        fs = [(A, B, R0), (B, C, R1, R0), (C, D, R1), (D, A, R0, R1)]
+    else:
+        R0, R1 = bm.verts.new((X0 + L / 2, cy, rz)), bm.verts.new((X1 - L / 2, cy, rz))
+        fs = [(A, B, R1, R0), (B, C, R1), (C, D, R0, R1), (D, A, R0)]
+    for f_ in fs + [(A, D, C, B)]: bm.faces.new(f_)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh_from_bm(name, bm, m, 'LM_M_OUT')
+def house(name, x0, x1, y0, y1, storeys, wall, roof, pitch=22):
+    h = 2.8 if storeys == 1 else 5.7
+    box(f'{name}_walls', x0, x1, y0, y1, GZ, GZ + h, wall, 'LM_M_OUT', skip=('nz',))
+    hip_roof(f'{name}_roof', x0 - 0.45, x1 + 0.45, y0 - 0.45, y1 + 0.45, GZ + h, pitch, roof)
+    for st in range(storeys):                    # windows: white frame, dark glass, every ~3.2 m on every side
+        zs = GZ + 0.95 + st * 2.9
+        for (a0, a1, t, axis, s_) in ((x0, x1, y0, 'x', -1), (x0, x1, y1, 'x', 1), (y0, y1, x0, 'y', -1), (y0, y1, x1, 'y', 1)):
+            n = max(1, int((a1 - a0) / 3.2))
+            for k in range(n):
+                c = a0 + (a1 - a0) * (k + 0.5) / n
+                for nm, (w, z0, z1, d0, d1, m) in (('f', (0.66, zs - 0.05, zs + 1.25, 0.0, 0.025, 'M_Trim')), ('g', (0.6, zs, zs + 1.2, 0.025, 0.032, 'M_HouseWindow'))):
+                    ta, tb = sorted((t + s_ * d0, t + s_ * d1))
+                    if axis == 'x': box(f'{name}_w{nm}{st}{k}{int(t * 10)}', c - w, c + w, ta, tb, z0, z1, m, 'NOLM')
+                    else: box(f'{name}_w{nm}{st}{k}{int(t * 10)}', ta, tb, c - w, c + w, z0, z1, m, 'NOLM')
+house('OUT_h_s', 3.5, 16.0, -14.5, -7.0, 1, 'M_Brick', 'M_RoofTile')           # next door, south (towards the street: its lawn is in view)
+house('OUT_h_n', -1.0, 12.5, 16.0, 25.0, 2, 'M_Render', 'M_RoofGrey')          # next door, north
+house('OUT_h_w1', -33.0, -22.5, -7.5, 5.0, 1, 'M_Brick', 'M_RoofTile')         # over the back fence
+house('OUT_h_w2', -34.0, -23.0, 9.0, 21.0, 2, 'M_Render', 'M_RoofGrey')
+house('OUT_h_w3', -33.0, -23.0, 25.0, 35.0, 1, 'M_Render', 'M_RoofTile')
+house('OUT_h_s2', 1.0, 13.0, -30.0, -20.5, 1, 'M_Render', 'M_RoofTile')
+house('OUT_h_s3', -17.0, -6.0, -31.0, -21.0, 1, 'M_Brick', 'M_RoofGrey')
+house('OUT_h_n2', 0.0, 12.0, 32.0, 41.0, 1, 'M_Brick', 'M_RoofTile')
+house('OUT_h_n3', -18.0, -7.0, 31.0, 41.0, 2, 'M_Render', 'M_RoofTile')
+house('OUT_h_w4', -33.0, -22.0, -24.0, -12.0, 1, 'M_Render', 'M_RoofGrey')
+import random
+rnd = random.Random(7)
+def tree(name, x, y, h, r):
+    cyl(f'{name}_trunk', x, y, GZ, GZ + h * 0.7, 0.12 + r * 0.03, 'M_Bark', 'NOLM', seg=10)
+    for k in range(4):
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r * rnd.uniform(0.6, 0.9))
+        for v in bm.verts: v.co *= rnd.uniform(0.88, 1.12)
+        bmesh.ops.scale(bm, vec=(1, 1, 0.8), verts=bm.verts)
+        a = k * 1.7 + rnd.uniform(0, 1); d = r * 0.55 if k else 0
+        bmesh.ops.translate(bm, vec=(x + d * math.cos(a), y + d * math.sin(a), GZ + h * (0.62 + 0.12 * (k % 2)) + (0.5 if k == 0 else 0)), verts=bm.verts)
+        mesh_from_bm(f'{name}_leaf{k}', bm, 'M_Foliage', 'NOLM', smooth=True)
+for k, (x, y, h, r) in enumerate(((-11, 3, 7, 2.2), (-15, 10.5, 9, 2.6), (-12, -9, 8, 2.4), (-10, 21, 7, 2.0), (-26, 7.5, 10, 2.8),
+                                  (-40, -10, 12, 3.2), (-42, 18, 11, 3.0), (6, -18, 8, 2.4), (-3, -17.5, 6, 1.8), (20, -9, 9, 2.6),
+                                  (-28, -17, 8, 2.2), (4, 29, 9, 2.6), (-14, 28, 7, 2.0))):
+    tree(f'OUT_tree{k}', x, y, h, r)
 
 # ----------------------------------------------------------------- apply modifiers, smooth ceramics
 dg = bpy.context.evaluated_depsgraph_get()
@@ -581,7 +700,7 @@ for ob in list(bpy.data.objects):
         ob.modifiers.clear(); old = ob.data; ob.data = me
         if old.users == 0: bpy.data.meshes.remove(old)
 for ob in bpy.data.objects:
-    if ob.type == 'MESH' and ob.name.startswith(('B_lamp', 'B_fan', 'B_chair', 'B_door_aknob', 'B_door_bknob')):
+    if ob.type == 'MESH' and ob.name.startswith(('B_lamp', 'B_fan', 'B_mug', 'B_door_aknob', 'B_door_bknob', 'OUT_tree')):
         for p in ob.data.polygons: p.use_smooth = True
 
 # ----------------------------------------------------------------- join per (group, prefix)
@@ -594,7 +713,7 @@ def join(obs, name):
     obs[0].name = name
     return obs[0]
 def key_for(o):
-    for p in ('W_N_', 'W_S_', 'W_W_', 'W_E_', 'CEIL_', 'FLOOR_', 'ROOF_', 'STUB_', 'B_', 'EXT_'):
+    for p in ('W_N_', 'W_S_', 'W_W_', 'W_E_', 'CEIL_', 'FLOOR_', 'ROOF_', 'STUB_', 'OUT_', 'B_', 'EXT_'):
         if o.name.startswith(p): return p
     return None
 GLASSY = ('M_Glass',)
@@ -613,7 +732,7 @@ for o in bpy.data.objects:   # glass doesn't block bake rays (daylight comes thr
         o.visible_diffuse = False; o.visible_glossy = False; o.visible_shadow = False; o.visible_transmission = False
 
 # ----------------------------------------------------------------- lightmap UVs
-SPEC = arg('spec', 'LM_M_SHELL:2048:128,LM_M_FIT:1024:160,LM_M_EXT:1024:64')
+SPEC = arg('spec', 'LM_M_SHELL:2048:128,LM_M_FIT:1024:160,LM_M_EXT:1024:64,LM_M_OUT:1024:48,LM_M_GROUND:512:32')
 LM_GROUPS, LM_SAMPLES = {}, {}
 for part in SPEC.split(','):
     g, r, sm = part.split(':'); LM_GROUPS[g] = int(r); LM_SAMPLES[g] = int(sm)
@@ -682,6 +801,9 @@ def bake_group(gname, res, samples):
     B = dups[0]; B.data.uv_layers['lightmap'].active = True
     bpy.ops.object.select_all(action='DESELECT'); B.select_set(True); bpy.context.view_layer.objects.active = B
     scene.cycles.samples = samples
+    outside = gname in ('LM_M_OUT', 'LM_M_GROUND')      # out in the open: sample the whole sky, not just through the window portals
+    for o in bpy.data.objects:
+        if o.name.startswith('PORTAL'): o.hide_render = outside
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=16, margin_type='EXTEND', use_clear=True)
     os.makedirs(LMDIR, exist_ok=True)
     img.filepath_raw = f'{LMDIR}/lm_{gname}.exr'; img.file_format = 'OPEN_EXR'; img.save()
@@ -702,7 +824,7 @@ if BAKE:
 for m in bpy.data.materials:
     if m.node_tree and m.node_tree.nodes.get('BAKE_IMG'): m.node_tree.nodes.remove(m.node_tree.nodes['BAKE_IMG'])
 meta = {}
-for g in ('LM_M_SHELL', 'LM_M_FIT', 'LM_M_EXT', 'NOLM'):
+for g in ('LM_M_SHELL', 'LM_M_FIT', 'LM_M_EXT', 'LM_M_OUT', 'LM_M_GROUND', 'NOLM'):
     for o in COLS[g].objects: meta[o.name] = g
 for o in bpy.data.objects:
     o['lmgroup'] = meta.get(o.name, 'NOLM')

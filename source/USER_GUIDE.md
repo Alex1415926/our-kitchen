@@ -53,9 +53,11 @@
 
 - **Master bedroom** (upstairs, A-07, with the roof from sections A-14 / A-15):
   - Ceiling raked all the way up to the peak: walls 2.175 m high, rising at 15° from the north wall (behind the bed) to a ridge about 1.2 m in from the south wall, 3.04 m at the peak, then a short steeper slope down to the big south window.
-  - Walk-in robe with its own small gable (peak about 2.84 m) and window: open white shelving and hanging both sides, drawers, brass rails, a full-length mirror, and a cavity sliding door (shown open).
+  - Walk-in robe with its own small gable (peak about 2.84 m) and window. Robes run the full length on both sides: drawers with shelves above near the door, then double hanging; a full-length mirror in the first bay on the left; brass rails; a cavity sliding door (shown open).
   - Windows as drawn: the 3 m south window (W-07), the existing study window (EW-18), two high windows over the bed head, one high in the west gable, and one in the robe. White frames with glazing bars and white roller blinds, rolled up.
-  - Cream loop-pile carpet like the stairs. Queen bed in the colours of the existing parents' retreat (pale grey upholstered bedhead, white linen, caramel cushions and throw), white bedside tables and lamps, a round armchair by the big window, a white ceiling fan over the bed. Daylight only: the lights are off.
+  - Cream loop-pile carpet like the stairs. A honey-timber queen bed with a slatted bedhead and matching three-drawer bedside tables (like our photo), with white linen and caramel cushions and throw; small cream lamps; a white ceiling fan over the bed. Daylight only: the lights are off.
+  - A light timber desk and chair in the corner by the old study window, on the left as you come in, with an open laptop.
+  - Out of the windows: a generic suburb (lawns, fences, neighbouring brick and rendered houses, trees) under a clear sky.
   - The bedroom door from the landing (the same 1930s door) is shown open, with a glimpse of the landing.
 
 Furniture, styling and the garden are generic, so treat finishes as indicative only. Textures and models are CC0, from ambientCG and Poly Haven.

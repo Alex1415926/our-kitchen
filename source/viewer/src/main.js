@@ -97,16 +97,18 @@ const ROOMS = {
   // upstairs: floor at 3.30 (RL 84250); the ceiling is raked to a ridge ~1.2 m in from the south wall (15 degrees to the north wall)
   master: {
     name: 'Master Bedroom', title: 'The new master bedroom', sub: 'Raked ceiling &amp; walk-in robe &middot; concept model',
-    url: masterUrl, lm: MLM, meta: Object.values(MLMMETA)[0] || {}, dims: MDIMS, sky: true, floorZ: 3.30,
+    // outside: a modelled suburb (OUT_ objects) under a painted sky dome instead of the garden photo
+    url: masterUrl, lm: MLM, meta: Object.values(MLMMETA)[0] || {}, dims: MDIMS, sky: false, dome: true, floorZ: 3.30,
     box: [[-0.152, 5.694, 3.30], [7.088, 1.246, 6.35]], probe: [2.7, 3.3, 4.75], center: [3.4, 4.4],
     orbit: { min: 6, max: 20, minPolar: 0.08, maxPolar: 0.40 }, walk: [0.1, 6.9, 1.45, 7.55],
     exposure: { eye: 2.4, doll: 2.1, robe: 3.3 },
-    spots: [['dollhouse', 'Dollhouse'], ['door', 'From the doorway'], ['bed', 'Foot of the bed'], ['window', 'At the big window'], ['robe', 'In the walk-in robe']],
+    spots: [['dollhouse', 'Dollhouse'], ['door', 'From the doorway'], ['bed', 'Foot of the bed'], ['window', 'At the big window'], ['desk', 'At the desk'], ['robe', 'In the walk-in robe']],
     views: {
       dollhouse: { pos: B(-3.6, -4.4, 13.6), target: B(3.3, 4.3, 3.7), fov: 45 },
       door: { pos: B(6.85, 3.72, 4.98), target: B(0.9, 3.95, 4.35), fov: 70 },
       bed: { pos: B(1.93, 1.75, 4.98), target: B(1.93, 5.6, 4.25), fov: 66 },
       window: { pos: B(2.95, 3.35, 4.98), target: B(1.95, 1.25, 4.7), fov: 70 },
+      desk: { pos: B(5.05, 3.05, 4.98), target: B(5.95, 1.30, 4.25), fov: 66 },
       robe: { pos: B(5.72, 4.72, 4.98), target: B(5.72, 7.78, 4.45), fov: 72 },
     },
   },
@@ -207,6 +209,24 @@ function towelTexture() {   // white towelling with thin grey stripes (like the 
   g.fillStyle = '#f2f0ec'; g.fillRect(0, 0, W, W);
   g.fillStyle = '#c9c8c4'; for (const y of [0.2, 0.7]) g.fillRect(0, y * W, W, 0.04 * W);
   return canvasTex(c, 0.16, true);
+}
+const roofTilesGrey = tileSet({ size: 1.2, w: 0.24, h: 0.3, offset: 0.5, base: [92, 94, 98], vary: 10, groutCol: '#2a2b2d', grout: 0.012, nrm: 1.0 });   // the neighbours' grey tiles
+function screenTexture() {   // the laptop's screen: a document open in a word processor
+  const W = 640, H = 400; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#e9ecef'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#2f5d9e'; g.fillRect(0, 0, W, 34);                       // title / ribbon bar
+  g.fillStyle = '#f7f8fa'; g.fillRect(0, 34, W, 30);
+  for (let i = 0; i < 9; i++) { g.fillStyle = '#c3c9d1'; g.fillRect(14 + i * 46, 44, 30, 10); }
+  g.fillStyle = '#ffffff'; g.fillRect(150, 76, 340, 324);                 // the page
+  g.fillStyle = '#26303a'; g.fillRect(180, 100, 170, 14);                 // heading
+  let y = 132;
+  for (let i = 0; i < 15; i++) {
+    const w = i % 5 === 4 ? 150 : 260 + ((i * 37) % 20);
+    g.fillStyle = '#9aa3ad'; g.fillRect(180, y, w, 6); y += i % 5 === 4 ? 22 : 14;
+  }
+  g.fillStyle = '#1f2328'; g.fillRect(180 + 160, y - 14 - 22 + 2, 2, 10);   // cursor
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = Math.min(8, maxAniso);
+  return t;
 }
 const roofTiles = tileSet({ size: 1.2, w: 0.24, h: 0.3, offset: 0.5, base: [146, 78, 54], vary: 16, groutCol: '#3c2219', grout: 0.012, nrm: 1.0 });   // terracotta, seen below the windows
 function ribTexture() {   // ribbed (waffle-ish) white coverlet: a normal map of fine raised ribs
@@ -335,10 +355,22 @@ const BASE = {
   M_Shade: std({ color: '#f4f1ea', normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.2 }), roughness: 0.9, emissive: '#fff4e2', emissiveIntensity: 0.0 }),
   M_Fan: std({ color: '#f4f4f2', roughness: 0.38 }),
   M_RoofTile: std({ map: roofTiles.map, normalMap: roofTiles.nrm, roughness: 0.75, normalScale: new THREE.Vector2(0.8, 0.8) }),
+  // bed and bedside tables in honey timber (the owner's photo); desk and chair in light oak; the laptop
+  M_Pine: std({ color: '#f6c890', map: loadTex('oak_c.webp', { size: 1.0, rot: Math.PI / 2 }), roughness: 0.45 }),
+  M_LightWood: std({ color: '#ffffff', map: loadTex('oak_c.webp', { size: 1.2 }), roughness: 0.5 }),
+  M_Laptop: std({ color: '#c4c7cb', metalness: 0.7, roughness: 0.32 }),
+  M_LaptopScreen: std({ color: '#0d0f12', emissive: '#ffffff', emissiveMap: screenTexture(), emissiveIntensity: 0.4, roughness: 0.15 }),
+  // the suburb outside the bedroom
+  M_Lawn: std({ color: '#ffffff', map: loadTex('grass_c.webp', { size: 2.0 }), roughness: 1.0 }),
+  M_Render: std({ color: '#ebe4d6', roughness: 0.9 }),
+  M_RoofGrey: std({ map: roofTilesGrey.map, normalMap: roofTilesGrey.nrm, roughness: 0.75, normalScale: new THREE.Vector2(0.8, 0.8) }),
+  M_HouseWindow: std({ color: '#20262a', metalness: 0.3, roughness: 0.08 }),
+  M_Foliage: std({ color: '#5a743f', normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.35 }), roughness: 0.95, normalScale: new THREE.Vector2(1.5, 1.5) }),
+  M_Bark: std({ color: '#6d5b4a', roughness: 1.0 }),
 };
 BASE.M_Glass.envMapIntensity = 1.0;
 // on baked (lightmapped) surfaces the probe only adds reflections: keep them subtle on matte paint & fabric
-const SPEC_SCALE = { M_LoopCarpet: 0.35, M_Joinery: 0.6, M_Linen: 0.35, M_Quilt: 0.35, M_Throw: 0.3, M_Headboard: 0.4, M_BoucleCaramel: 0.4, M_RoofTile: 0.5, M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
+const SPEC_SCALE = { M_Pine: 0.6, M_LightWood: 0.6, M_Lawn: 0.3, M_Render: 0.3, M_RoofGrey: 0.5, M_LoopCarpet: 0.35, M_Joinery: 0.6, M_Linen: 0.35, M_Quilt: 0.35, M_Throw: 0.3, M_Headboard: 0.4, M_BoucleCaramel: 0.4, M_RoofTile: 0.5, M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
   M_WallTile: 0.6, M_Mosaic: 0.5, M_StoneFloor: 0.35, M_GreyStone: 0.5, M_Vanity: 0.3, M_Towel: 0.3 };
 const PROBE_LIT = new Set(['M_Carpet']);   // lightmapped groups, but lit by the reflection probe instead (islands too small to bake cleanly)
 
@@ -355,7 +387,7 @@ function materialFor(room, name, lmgroup, lmTex, lmScale, exterior) {
     if (SPEC_SCALE[name] !== undefined) m.envMapIntensity = SPEC_SCALE[name];
   }
   if (name !== 'M_Glass') patch(m, { lightmapped: !!lmTex, boxProject: !exterior });
-  if (exterior) { m.envMapIntensity = EXT_ENV; if (gardenEnv) m.envMap = gardenEnv; }
+  if (exterior) { m.envMapIntensity = 1.6 / ROOMS[room].exposure.eye; if (gardenEnv) m.envMap = gardenEnv; }   // = EXT_ENV in the kitchen
   m.userData.base = name; m.userData.exterior = exterior; m.userData.room = room;
   COPIES[key] = m;
   return m;
@@ -406,6 +438,7 @@ const EXT_ENV = 1.6 / EXPOSURE_EYE;
 // self-lit bits of the bath / laundry, scaled to its exposure so they read as bright, not blown out
 BASE.M_Frosted.emissiveIntensity = 0.85 / ROOMS.laundry.exposure.eye;
 BASE.M_DownlightOn.emissiveIntensity = 2.2 / ROOMS.laundry.exposure.eye;
+BASE.M_LaptopScreen.emissiveIntensity = 1.0 / ROOMS.master.exposure.eye;
 
 // ------------------------------------------------------------------ load both scenes
 const gltfLoader = new GLTFLoader(manager);
@@ -416,7 +449,7 @@ function setupRoom(key, gltf) {
   for (const node of r.root.children) {
     const n = node.name;
     const lmgroup = (node.userData && node.userData.lmgroup) || 'NOLM';
-    const exterior = (key === 'kitchen' && (n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset'))) || (key === 'master' && n.startsWith('ROOF_'));
+    const exterior = (key === 'kitchen' && (n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset'))) || (key === 'master' && (n.startsWith('ROOF_') || n.startsWith('OUT_')));
     if (n.startsWith('W_N_')) r.groups.N.push(node);
     else if (n.startsWith('W_S_')) r.groups.S.push(node);
     else if (n.startsWith('W_W_')) r.groups.W.push(node);
@@ -424,7 +457,7 @@ function setupRoom(key, gltf) {
     else if (n.startsWith('LIV_')) r.groups.E.push(node);
     else if (n.startsWith('CEIL_') || n.startsWith('LIVX_') || n.startsWith('STUB_')) r.groups.CEIL.push(node);   // ceiling + glimpses through doors: not in the dollhouse
     if (n.startsWith('DOOR_')) (r.doorNodes = r.doorNodes || {})[n[5]] = node;
-    else if (n.startsWith('ROOF_')) r.groups.ROOF.push(node);
+    else if (n.startsWith('ROOF_') || n.startsWith('OUT_')) r.groups.ROOF.push(node);   // outside: not in the dollhouse
     if (n.startsWith('FLOOR_') || n.startsWith('LIV_floor')) r.floorMeshes.push(node);
     node.traverse((o) => {
       if (!o.isMesh) return;
@@ -444,6 +477,7 @@ function setupRoom(key, gltf) {
     });
   }
   if (cfg.tweak) cfg.tweak();
+  if (cfg.dome) { const d = skyDome(cfg); r.root.add(d); r.groups.ROOF.push(d); }
   if (cfg.door) { hangDoors(r, cfg.door); buildDoorArcs(r, cfg.door); }
   scene.add(r.root);
   r.dims = buildDims(cfg.dims, cfg.floorZ || 0);
@@ -454,6 +488,20 @@ function setupRoom(key, gltf) {
     return { el, p };
   });
   rooms[key] = r;
+}
+// painted sky for rooms that look out over modelled surroundings: pale at the horizon, blue overhead, muted ground below
+function skyDome(cfg) {
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
+    uniforms: { top: { value: new THREE.Color('#8fb4da') }, hor: { value: new THREE.Color('#e6edf2') }, gnd: { value: new THREE.Color('#7f8c69') } },
+    vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 hor; uniform vec3 gnd; varying vec3 vD;\n' +
+      'void main() { float t = clamp(vD.y * 1.8, 0.0, 1.0); vec3 c = mix(hor, top, pow(t, 0.75));\n' +
+      '  c = mix(c, gnd, smoothstep(0.0, -0.04, vD.y)); gl_FragColor = vec4(c, 1.0);\n  #include <colorspace_fragment>\n}',
+  });
+  const d = new THREE.Mesh(new THREE.SphereGeometry(280, 32, 16), m);
+  d.position.copy(cfg.centerV); d.renderOrder = -1; d.frustumCulled = false; d.name = 'SKYDOME';
+  return d;
 }
 const loadGLB = (url) => new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
 Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl), loadGLB(masterUrl)]).then(async ([k, l, m]) => {
