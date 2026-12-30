@@ -629,8 +629,7 @@ def lightmap_uvs(gname):
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
-    # 12 px gaps, and the bake margin below stays under half of that: Blender fills each object's margin on its own,
-    # so a wider margin paints over the neighbouring object's islands
+    # 12 px gaps between islands; bake_group fills them (one merged object, so one margin pass)
     bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=12.0 / LM_GROUPS[gname])
     bpy.ops.object.mode_set(mode='OBJECT')
     for o in obs: o.data.uv_layers[0].active = True
@@ -664,22 +663,30 @@ def setup_world():
     o.location = ((XE1 + SX1) / 2 + 0.3, (YB + YWs0) / 2, F + 2.53)
 
 def bake_group(gname, res, samples):
+    """Bake one lightmap group. Blender fills each baked object's margin on its own, so with several objects in one image the
+    margins paint over, or get wiped by, the neighbouring objects' islands (dark / sky-coloured lines along seams). So the
+    group is baked from a single temporary merged copy (same lightmap UVs): one object, one margin pass over the atlas."""
     obs = [o for o in COLS[gname].objects if o.type == 'MESH']
     img = bpy.data.images.new(f'LM_{gname}', res, res, float_buffer=True, alpha=False)
     for o in obs:
-        o.data.uv_layers['lightmap'].active = True
         for ms in o.material_slots:
             nt = ms.material.node_tree
             n = nt.nodes.get('BAKE_IMG') or nt.nodes.new('ShaderNodeTexImage'); n.name = 'BAKE_IMG'
             n.image = img; nt.nodes.active = n; n.select = True
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in obs: o.select_set(True)
-    bpy.context.view_layer.objects.active = obs[0]
+    dups = []
+    for o in obs:
+        d = o.copy(); d.data = o.data.copy(); scene.collection.objects.link(d); dups.append(d)
+        o.hide_render = True
+    with bpy.context.temp_override(active_object=dups[0], selected_editable_objects=dups, object=dups[0]):
+        bpy.ops.object.join()
+    B = dups[0]; B.data.uv_layers['lightmap'].active = True
+    bpy.ops.object.select_all(action='DESELECT'); B.select_set(True); bpy.context.view_layer.objects.active = B
     scene.cycles.samples = samples
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=4, margin_type='EXTEND', use_clear=True)
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=16, margin_type='EXTEND', use_clear=True)
     os.makedirs(LMDIR, exist_ok=True)
     img.filepath_raw = f'{LMDIR}/lm_{gname}.exr'; img.file_format = 'OPEN_EXR'; img.save()
-    for o in obs: o.data.uv_layers[0].active = True
+    me = B.data; bpy.data.objects.remove(B); bpy.data.meshes.remove(me)
+    for o in obs: o.hide_render = False
     print('baked', gname, flush=True)
 
 if BAKE:
