@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { CABINETS, BENCHTOPS } from './palettes.js';   // only the defaults are used now
-import { DIMS } from './dims.js';
+import { DIMS, XDIMS } from './dims.js';
 import { LDIMS } from './dims_laundry.js';
 import { MDIMS } from './dims_master.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
@@ -16,6 +16,7 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import sceneUrl from './assets/scene.glb?url';
 import laundryUrl from './assets/laundry/scene.glb?url';
 import masterUrl from './assets/master/scene.glb?url';
+import xmasUrl from './assets/xmas/scene.glb?url';
 const TEX = import.meta.glob('./assets/tex/*.{webp,jpg,png}', { eager: true, query: '?url', import: 'default' });
 const LM = import.meta.glob('./assets/lm/*.webp', { eager: true, query: '?url', import: 'default' });
 const LMMETA = import.meta.glob('./assets/lm/meta.json', { eager: true, import: 'default' });
@@ -23,6 +24,8 @@ const LLM = import.meta.glob('./assets/laundry/lm/*.webp', { eager: true, query:
 const LLMMETA = import.meta.glob('./assets/laundry/lm/meta.json', { eager: true, import: 'default' });
 const MLM = import.meta.glob('./assets/master/lm/*.webp', { eager: true, query: '?url', import: 'default' });
 const MLMMETA = import.meta.glob('./assets/master/lm/meta.json', { eager: true, import: 'default' });
+const XLM = import.meta.glob('./assets/xmas/lm/*.webp', { eager: true, query: '?url', import: 'default' });
+const XLMMETA = import.meta.glob('./assets/xmas/lm/meta.json', { eager: true, import: 'default' });
 const tex = (name) => TEX[`./assets/tex/${name}`];
 
 // ------------------------------------------------------------------ basics
@@ -64,7 +67,7 @@ const ROOMS = {
       sink: { pos: B(5.62, 1.02, 1.68), target: B(0.6, 5.0, 1.2), fov: 62 },
       stool: { pos: B(4.51, 2.86, 1.24), target: B(5.9, 0.0, 1.32), fov: 64 },
       dining: { pos: B(1.2, 4.05, 1.68), target: B(5.6, 0.9, 0.95), fov: 62 },
-      sofa: { pos: B(5.86, 6.85, 1.12), target: B(1.6, 2.3, 1.0), fov: 64 },
+      sofa: { pos: B(5.0, 5.6, 1.12), target: B(4.1, 9.0, 1.25), fov: 64 },   // the L-sofa's corner seat, watching the TV
       deck: { pos: B(-2.05, 5.7, 1.68), target: B(6.0, 3.0, 1.1), fov: 62 },
     },
   },
@@ -111,6 +114,17 @@ const ROOMS = {
       desk: { pos: B(5.05, 3.05, 4.98), target: B(5.95, 1.30, 4.25), fov: 66 },
       robe: { pos: B(5.72, 4.72, 4.98), target: B(5.72, 7.78, 4.45), fov: 72 },
     },
+  },
+};
+// Christmas: the same room baked again with the 4.3 m table for 14 and decorations; the lounge slides 0.85 m towards the TV.
+// Not in the room toggle: the Everyday / Christmas switch swaps it with the kitchen.
+ROOMS.xmas = {
+  ...ROOMS.kitchen, variantOf: 'kitchen', sub: 'Christmas lunch for 14 &middot; concept model',
+  url: xmasUrl, lm: XLM, meta: Object.values(XLMMETA)[0] || {}, dims: XDIMS,
+  views: {
+    ...ROOMS.kitchen.views,
+    dining: { pos: B(1.25, 6.55, 1.68), target: B(1.6, 0.9, 0.7), fov: 62 },   // at the head of the long table
+    sofa: { pos: B(5.0, 6.45, 1.12), target: B(4.1, 9.0, 1.25), fov: 64 },
   },
 };
 for (const cfg of Object.values(ROOMS)) {
@@ -367,10 +381,22 @@ const BASE = {
   M_HouseWindow: std({ color: '#20262a', metalness: 0.3, roughness: 0.08 }),
   M_Foliage: std({ color: '#5a743f', normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.35 }), roughness: 0.95, normalScale: new THREE.Vector2(1.5, 1.5) }),
   M_Bark: std({ color: '#6d5b4a', roughness: 1.0 }),
+  // Christmas (white, gold and red, a little green)
+  M_Cloth: std({ color: '#f7f6f2', normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.25 }), roughness: 0.9, normalScale: new THREE.Vector2(0.35, 0.35) }),
+  M_GoldSatin: std({ color: '#cfa640', metalness: 0.35, roughness: 0.35 }),
+  M_Gold: std({ color: '#d8b45a', metalness: 1, roughness: 0.28 }),
+  M_Plate: std({ color: '#f7f7f4', roughness: 0.08 }),
+  M_Red: std({ color: '#a81c2c', normalMap: loadTex('chair_n.webp', { srgb: false, size: 0.2 }), roughness: 0.75, normalScale: new THREE.Vector2(0.4, 0.4) }),
+  M_Greenery: std({ color: '#355f33', normalMap: loadTex('boucle_n.webp', { srgb: false, size: 0.12 }), roughness: 0.85, normalScale: new THREE.Vector2(1.4, 1.4) }),
+  M_Candle: std({ color: '#f4eddc', roughness: 0.6 }),
+  M_GlassWare: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.18, depthWrite: false }),
+  M_Card: std({ color: '#fbfaf6', roughness: 0.7 }),
+  M_Fairy: std({ color: '#fff3df', emissive: '#ffcf8a', emissiveIntensity: 0.6, roughness: 0.4 }),
+  M_Ginger: std({ color: '#a8662f', roughness: 0.8 }),
 };
 BASE.M_Glass.envMapIntensity = 1.0;
 // on baked (lightmapped) surfaces the probe only adds reflections: keep them subtle on matte paint & fabric
-const SPEC_SCALE = { M_Pine: 0.6, M_LightWood: 0.6, M_Lawn: 0.3, M_Render: 0.3, M_RoofGrey: 0.5, M_LoopCarpet: 0.35, M_Joinery: 0.6, M_Linen: 0.35, M_Quilt: 0.35, M_Throw: 0.3, M_Headboard: 0.4, M_BoucleCaramel: 0.4, M_RoofTile: 0.5, M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
+const SPEC_SCALE = { M_Cloth: 0.3, M_GoldSatin: 0.8, M_Pine: 0.6, M_LightWood: 0.6, M_Lawn: 0.3, M_Render: 0.3, M_RoofGrey: 0.5, M_LoopCarpet: 0.35, M_Joinery: 0.6, M_Linen: 0.35, M_Quilt: 0.35, M_Throw: 0.3, M_Headboard: 0.4, M_BoucleCaramel: 0.4, M_RoofTile: 0.5, M_SeatFab: 0.5, M_Wall: 0.15, M_Ceiling: 0.15, M_WallCut: 0.15, M_Brick: 0.15, M_Trim: 0.4, M_Sofa: 0.5, M_Boucle: 0.5, M_ChairFab: 0.5, M_Rug: 0.5, M_Carpet: 0.4,
   M_WallTile: 0.6, M_Mosaic: 0.5, M_StoneFloor: 0.35, M_GreyStone: 0.5, M_Vanity: 0.3, M_Towel: 0.3 };
 const PROBE_LIT = new Set(['M_Carpet']);   // lightmapped groups, but lit by the reflection probe instead (islands too small to bake cleanly)
 
@@ -407,7 +433,7 @@ function loadLightmaps(urls) {
   }
   return out;
 }
-const LMTEX = { kitchen: loadLightmaps(LM), laundry: loadLightmaps(LLM), master: loadLightmaps(MLM) };   // queued now, with everything else
+const LMTEX = { kitchen: loadLightmaps(LM), xmas: loadLightmaps(XLM), laundry: loadLightmaps(LLM), master: loadLightmaps(MLM) };   // queued now, with everything else
 const HAVE_LM = Object.keys(LM).length > 0;
 if (!HAVE_LM) {
   scene.add(new THREE.HemisphereLight('#ffffff', '#b8a58c', 2.2));
@@ -439,6 +465,7 @@ const EXT_ENV = 1.6 / EXPOSURE_EYE;
 BASE.M_Frosted.emissiveIntensity = 0.85 / ROOMS.laundry.exposure.eye;
 BASE.M_DownlightOn.emissiveIntensity = 2.2 / ROOMS.laundry.exposure.eye;
 BASE.M_LaptopScreen.emissiveIntensity = 1.0 / ROOMS.master.exposure.eye;
+BASE.M_Fairy.emissiveIntensity = 3.0 / ROOMS.kitchen.exposure.eye;   // fairy lights glow even at lunchtime
 
 // ------------------------------------------------------------------ load both scenes
 const gltfLoader = new GLTFLoader(manager);
@@ -449,7 +476,7 @@ function setupRoom(key, gltf) {
   for (const node of r.root.children) {
     const n = node.name;
     const lmgroup = (node.userData && node.userData.lmgroup) || 'NOLM';
-    const exterior = (key === 'kitchen' && (n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset'))) || (key === 'master' && (n.startsWith('ROOF_') || n.startsWith('OUT_')));
+    const exterior = ((key === 'kitchen' || key === 'xmas') && (n.startsWith('EXT_') || n.startsWith('ROOF_') || n.startsWith('PROP_deckset'))) || (key === 'master' && (n.startsWith('ROOF_') || n.startsWith('OUT_')));
     if (n.startsWith('W_N_')) r.groups.N.push(node);
     else if (n.startsWith('W_S_')) r.groups.S.push(node);
     else if (n.startsWith('W_W_')) r.groups.W.push(node);
@@ -473,7 +500,7 @@ function setupRoom(key, gltf) {
         if (!pm.userData.patched) { patch(pm, { lightmapped: false, boxProject: !exterior }); pm.userData.patched = true; pm.userData.exterior = exterior; pm.userData.base = 'PH'; pm.userData.room = key; COPIES['PH|' + pm.uuid] = pm; if (exterior && gardenEnv) pm.envMap = gardenEnv; }
         if (pm.map) pm.map.anisotropy = Math.min(8, maxAniso);
       }
-      if (mname === 'M_Glass') o.renderOrder = 10;
+      if (mname === 'M_Glass' || mname === 'M_GlassWare') o.renderOrder = 10;
     });
   }
   if (cfg.tweak) cfg.tweak();
@@ -504,8 +531,9 @@ function skyDome(cfg) {
   return d;
 }
 const loadGLB = (url) => new Promise((res, rej) => gltfLoader.load(url, res, undefined, rej));
-Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl), loadGLB(masterUrl)]).then(async ([k, l, m]) => {
+Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl), loadGLB(masterUrl), loadGLB(xmasUrl)]).then(async ([k, l, m, x]) => {
   setupRoom('kitchen', k);
+  setupRoom('xmas', x);
   setupRoom('laundry', l);
   setupRoom('master', m);
   setDoor({});
@@ -519,7 +547,8 @@ Promise.all([loadGLB(sceneUrl), loadGLB(laundryUrl), loadGLB(masterUrl)]).then(a
   const h = readHash();
   applyState({ view: h.view }, false);
   await whenIdle();
-  updateProbe('laundry'); updateProbe('master'); updateProbe('kitchen');
+  updateProbe('laundry'); updateProbe('master'); updateProbe('xmas'); updateProbe('kitchen');
+  xmasOn = h.room === 'xmas';
   setRoom(h.room || 'kitchen', h.view);
   document.getElementById('loading').classList.add('done');
   invalidate();
@@ -549,7 +578,7 @@ function updateProbe(key = R && R.key) {
   updateDoor();
   for (const [o, v] of vis) o.visible = v;
   if (R) { setBox(R.cfg); updateDimVisibility(); }
-  if (R && R.key === 'kitchen' && state.view === 'deck') setGlassFor(true);
+  if (R && R.cfg.sky && state.view === 'deck') setGlassFor(true);
   invalidate();
 }
 let probeTimer = null;
@@ -639,13 +668,14 @@ function setView(name, instant = false) {
   };
 }
 function setGlassFor(outside) {
-  for (const m of copiesOf('M_Glass', 'kitchen')) {
-    m.envMap = outside ? gardenEnv : (rooms.kitchen && rooms.kitchen.probeEnv && rooms.kitchen.probeEnv.texture); m.envMapIntensity = outside ? 0.22 : 1.0; m.needsUpdate = true;
+  if (!R || !R.cfg.sky) return;
+  for (const m of copiesOf('M_Glass', R.key)) {
+    m.envMap = outside ? gardenEnv : (R.probeEnv && R.probeEnv.texture); m.envMapIntensity = outside ? 0.22 : 1.0; m.needsUpdate = true;
   }
 }
 function finishView(name, v) {
   renderer.toneMappingExposure = viewExposure(name);
-  setGlassFor(R.key === 'kitchen' && name === 'deck');
+  setGlassFor(name === 'deck');
   if (name === 'dollhouse') {
     mode = 'doll'; controls.target.copy(v.target); controls.enabled = true; controls.update();
     if (skybox) skybox.visible = false; scene.background = DOLL_BG; updateCutaway();
@@ -668,7 +698,9 @@ function setRoom(key, view) {
   controls.minPolarAngle = o.minPolar * Math.PI; controls.maxPolarAngle = o.maxPolar * Math.PI;
   document.querySelector('#title .t1').innerHTML = R.cfg.title;
   document.querySelector('#title .t2').innerHTML = R.cfg.sub;
-  document.querySelectorAll('#rooms button').forEach((b) => b.classList.toggle('active', b.dataset.room === key));
+  document.querySelectorAll('#rooms button').forEach((b) => b.classList.toggle('active', b.dataset.room === (R.cfg.variantOf || key)));
+  document.getElementById('xmasctl').classList.toggle('on', key === 'kitchen' || key === 'xmas');
+  document.querySelectorAll('#xmas-mode button').forEach((b) => b.classList.toggle('active', (b.dataset.v === '1') === (key === 'xmas')));
   viewlist.innerHTML = '';
   R.cfg.spots.forEach(([name, label], i) => {
     const b = document.createElement('button'); b.dataset.view = name;
@@ -681,7 +713,29 @@ function setRoom(key, view) {
   setView(R.cfg.views[view] ? view : 'dollhouse', true);
   updateDimVisibility();
 }
-document.querySelectorAll('#rooms button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); if (!R || b.dataset.room !== R.key) setRoom(b.dataset.room); }));
+document.querySelectorAll('#rooms button').forEach((b) => b.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const key = b.dataset.room === 'kitchen' && xmasOn ? 'xmas' : b.dataset.room;   // the kitchen remembers Christmas mode
+  if (!R || key !== R.key) setRoom(key);
+}));
+// Everyday / Christmas: swap the kitchen for its Christmas version and keep the camera where it is, except at the two
+// spots that move with the furniture (the dining table grows, the lounge slides)
+let xmasOn = false;
+function setXmas(on) {
+  const key = on ? 'xmas' : 'kitchen';
+  xmasOn = on;
+  if (!R || R.key === key || !rooms[key]) return;
+  const keep = { pos: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov, target: controls.target.clone(), eye: { ...eye }, view: state.view };
+  const wasDoll = mode === 'doll';
+  setRoom(key, keep.view);
+  if (wasDoll || !['dining', 'sofa'].includes(keep.view)) {
+    camera.position.copy(keep.pos); camera.quaternion.copy(keep.q); camera.fov = keep.fov; camera.updateProjectionMatrix();
+    eye = keep.eye;
+    if (wasDoll) { controls.target.copy(keep.target); controls.update(); updateCutaway(); }
+  }
+  invalidate();
+}
+document.querySelectorAll('#xmas-mode button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); setXmas(b.dataset.v === '1'); }));
 
 // eye level: drag to look, wheel / pinch to zoom, double-click (mouse) or tap (touch) the floor to walk there
 let dragging = false, lastX = 0, lastY = 0, pinchD = 0, tapStart = null;
@@ -833,7 +887,7 @@ function writeHash() {
 document.getElementById('btn-photo').onclick = () => {
   renderer.render(scene, camera);
   const a = document.createElement('a');
-  a.download = `our-new-${{ kitchen: 'kitchen', laundry: 'bath-laundry', master: 'master-bedroom' }[state.room]}-${state.view}.png`;
+  a.download = `our-new-${{ kitchen: 'kitchen', xmas: 'kitchen-christmas', laundry: 'bath-laundry', master: 'master-bedroom' }[state.room]}-${state.view}.png`;
   a.href = renderer.domElement.toDataURL('image/png'); a.click();
 };
 document.getElementById('btn-vmin').onclick = (e) => { e.stopPropagation(); document.getElementById('views').classList.toggle('min'); };
@@ -1021,4 +1075,4 @@ function loop(now) {
   placeMarkers();
 }
 requestAnimationFrame(loop);
-window.__app = { setView, setRoom, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims, checkVersion, BUILD, rooms, setDoor, doorState };
+window.__app = { setView, setRoom, setXmas, applyState, state, renderer, scene, camera, updateProbe, invalidate, COPIES, setDims, checkVersion, BUILD, rooms, setDoor, doorState };

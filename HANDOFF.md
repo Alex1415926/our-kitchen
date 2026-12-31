@@ -53,7 +53,10 @@ source/
 4. Run the full bake in the background (about 44 minutes on 4 CPUs). Tell the owner it's running.
    `nohup bash -c "tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build.py -- out=/home/user/reno3d/out/final/scene.glb bake=1 furn=1" > out/bake.log 2>&1 &`
 5. Run `bash tools/finalize.sh /home/user/reno3d/out/final`. This denoises (OIDN), encodes the lightmaps, splits thin faces, optimises the GLB and builds the viewer.
-6. Run `publish_site.sh`, test, then commit and push.
+6. **The Christmas version** is the same script with `xmas=1` and its own outputs. Re-bake it too whenever the room itself changes (another ~45 minutes):
+   `tools/blender-4.5.18-linux-x64/blender -b --factory-startup -noaudio --python blender/build.py -- out=/home/user/reno3d/out/xmas/final/scene.glb lmdir=/home/user/reno3d/out/xmas bake=1 furn=1 xmas=1 > out/xmas/bake.log 2>&1`
+   then `bash tools/finalize_xmas.sh` (to `viewer/src/assets/xmas/`). Both bakes can be chained in one `nohup` (about 1.5 hours).
+7. Run `publish_site.sh`, test (including `xmastest.js`), then commit and push.
 
 **C. Bath / laundry geometry (about 15 minutes; the kitchen is untouched).**
 1. `bash source/tools/setup.sh --full` (once per session).
@@ -83,11 +86,12 @@ Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `v
 - **Lightmaps use no mipmaps** in the viewer (`generateMipmaps=false`). Mipmaps bleed neighbouring islands into thin faces.
 - **Box-projected reflections** only apply inside the room box. Exterior objects use the garden environment.
 - **Glass** is additive reflection only (cheap on integrated GPUs).
+- **Christmas mode (kitchen):** the Everyday / Christmas switch under the room toggle swaps the kitchen for a second, separately baked scene (`ROOMS.xmas`, a variant of `ROOMS.kitchen` with its own GLB, lightmaps, measurements `XDIMS`, and its own Dining table and On the sofa spots). The switch keeps the camera where it is, except at those two spots. The kitchen button remembers Christmas mode; the hash is `#room=xmas`. Everything Christmas is in the `if XMAS:` block of `build.py` (objects prefixed `XM_`, probe-lit).
 - **Exposure:** kitchen eye level 4.3, dollhouse 3.4, deck 2.3; laundry 2.2 / 2.0; bedroom 2.4 / 2.1, walk-in robe spot 3.3 (`ROOMS.*.exposure` in `main.js`; a spot can have its own, like `deck` and `robe`).
 - **Eye height:** standing spots are 1.68 m above the floor (eye level of a 1.8 m person, the owner's request); the stool and sofa spots are seated. Walking keeps the height.
 - **Moving parts need an explicit pivot in the viewer.** The GLB optimiser (meshopt quantisation) re-centres node origins, so a part exported with its origin on a hinge arrives centred. `hangDoors()` in `main.js` re-parents each door leaf under a pivot group placed on the hinge line from `ROOMS.laundry.door`.
 - **The laundry is baked with the doorway open.** The door leaves (`DOOR_L`, `DOOR_R`) are invisible to bake rays and lit by the probe in the viewer; keep the living-room light modest or it floods the laundry through the doorway (120 W over-brightened it).
-- **Lightmap margins:** when several objects bake into one image, Blender fills each object's margin on its own, so margins paint over neighbouring objects' islands or get wiped by them (dark or sky-coloured lines along seams and corners, a wall lit like sky). `build_master.py` bakes each group from a single temporary merged copy of its objects (same lightmap UVs), so there is one margin pass (16 px) over the whole atlas. The kitchen and laundry still bake object by object; if their seams ever look streaky, port `bake_group` from `build_master.py`.
+- **Lightmap margins:** when several objects bake into one image, Blender fills each object's margin on its own, so margins paint over neighbouring objects' islands or get wiped by them (dark or sky-coloured lines along seams and corners, a wall lit like sky). `build_master.py` bakes each group from a single temporary merged copy of its objects (same lightmap UVs), so there is one margin pass (16 px) over the whole atlas. The kitchen (`build.py`) now bakes the same way; the laundry still bakes object by object, so if its seams ever look streaky, port `bake_group` from `build_master.py`.
 - **Welded surfaces (bedroom):** walls, floors and ceilings are built on a grid with shared vertices and no T-junctions (`Surf`, `pwall`, `grid_surface`), so each plane bakes as one island with no seams. Wall faces buried in a neighbouring wall are left out (`hide=`), and outside faces go to the exterior lightmap (`outer=`). `splitthin.mjs ... islands` then only moves patches that are thin everywhere (reveals, skirting) to probe lighting, not narrow strips of a big welded wall.
 - **Probes are captured only after every file has loaded** (`whenIdle()` in `main.js`). Captured early, they record a black room and every probe-lit surface (brass, mirrors, ceramics, thin faces) renders black.
 - **Coordinates:** in Blender, X = east, Y = north, Z = up, origin at the inside SW corner (deck wall × south wall). The viewer converts with `B(x,y,z) = (x, z, -y)`.
@@ -96,7 +100,9 @@ Each build gets an id (a hash of `viewer/src` and `viewer/index.html`, set in `v
   - Island: X 3.63–6.13, Y 1.50–2.50.
   - Bench depth: 620 mm everywhere.
   - Cabinet height: 2.4 m.
-  - L-sofa: X 1.78–4.78. Side sofa back: X 6.23, leaving a 0.9 m walkway to the stair dwarf wall at X 7.13.
+  - Lounge (owner's choice after comparing eight layouts): an L-sofa facing the TV, X 2.6–5.6 with a 1.75 m return on the stairs end (facing the deck), and a 1.8 m loveseat on the deck side (X 1.6–2.55) facing the stairs; rug; no coffee table (owner: none). Everyday the sofa back is at Y 5.15 (eyes about 3.4 m from the screen, at the owner's request); at Christmas the whole lounge sits 0.85 m nearer the TV (sofa back Y 6.0) so the long table and its walkway fit. `LDY` in `build.py`. The three figures sit on the sofa everyday only.
+  - TV: 80" (1,771 × 996), centred at X 4.1 on the north wall, 900 off the floor, on a 2.0 m oak unit.
+  - Christmas lunch (`xmas=1`; owner: lunch, white / gold / red with a little green, no food, no people, no new spots): a second 2.0 m table at the north end makes 4.3 m (Y 0.97–5.27); white cloth with a gold runner; 14 matching Queen Anne chairs (6 a side, one each end); place settings (gold charger, white plate, red napkin with a sprig, cracker, gold cutlery, wine and water glasses, name card); a greenery garland with berries, baubles and six gold candlesticks with white tapers; nine gold stars hanging over the table. Garlands with fairy lights on the stair handrail (three stockings) and along the tops of both runs of overheads; a bowl of baubles and gingerbread stars on the island; red and gold cushions and a red throw on the sofa; poinsettias in gold pots either side of the TV unit and three pillar candles on it; Christmas cards on a string over the dining window; a wreath on the deck doors; fairy lights along the deck's louvre roof. No vase on the table.
   - Table: 2.3 × 0.95 m.
   - South bench run: X 2.93 (dining end, no pantry) to 7.78. South overheads: X 2.93–4.43. All overhead doors have brass bar handles along the bottom edge.
   - Sink (facing the window): prep bowl X 5.40–5.67 (right), steel divider, main bowl X 5.70–6.16 and tap (left).
@@ -120,6 +126,7 @@ Headless Chromium plus Playwright is in the image. Run scripts with `NODE_PATH=$
 - `mobile2.js <html>`: iPhone 13 emulation; checks pinch zoom and tap-to-walk.
 - `shotcam.js`: a custom camera view, useful for close-ups.
 - `laundrytest.js <html> <outdir>`: switches to the bath / laundry with the toggle, screenshots its dollhouse, spots, the door open on each hinge side, and measurements, and switches back. It must print `errors []`. (`shoot.js` also works for the laundry with `HASH='#room=laundry'` and the views `door vanity shower washer`.)
+- `xmastest.js <html> <outdir>`: kitchen Everyday / Christmas switch, every Christmas spot and measurements, the kitchen button remembering Christmas, and back. It must print `errors []`.
 - `mastertest.js <html> <outdir> [views]`: switches to the master bedroom with the toggle, screenshots its dollhouse, spots and measurements, and switches back. It must print `errors []`.
 - `mobile_laundry.js <html> <outdir>`: iPhone 13: opens the menu, switches room with the toggle and opens a laundry spot. It must print `errors []`.
 

@@ -94,3 +94,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e9e6e0; fon
 #views .seg button.active { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
 #door-note { font-size: 11.5px; color: #b03a2e; margin: 2px 8px; max-width: 210px; line-height: 1.35; }
 #door-note:empty { display: none; }
+
+/* kitchen: everyday / Christmas switch */
+#xmasctl { display: none; margin: 0 2px 8px; }
+#xmasctl.on { display: flex; }
+#xmasctl .seg { flex: 1; }
+#views #xmas-mode button.active[data-v="1"] { background: #a81c2c; color: #fff; }

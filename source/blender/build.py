@@ -14,6 +14,8 @@ OUT = arg('out', '/home/user/reno3d/out/scene.glb')
 BAKE = int(arg('bake', '0'))          # samples; 0 = no bake
 LMRES = int(arg('lmres', '1024'))
 ROOT = '/home/user/reno3d'
+XMAS = arg('xmas', '0') == '1'        # the Christmas version of the room (viewer toggle): long table, decorations
+LMDIR = arg('lmdir', ROOT + '/out')    # where the baked lightmap EXRs go
 PH = ROOT + '/assets/ph'
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -98,6 +100,12 @@ mat('M_Downlight', '#f2f2f2', 0.4)
 mat('M_Cord', '#151515', 0.6)
 mat('M_Soil', '#3a2c22', 1.0)
 mat('M_Carpet', '#e3d7c1', 0.95)
+# Christmas (white, gold and red, a little green)
+for n_, c_, r_, m_ in (('M_Cloth', '#f7f6f2', 0.85, 0), ('M_GoldSatin', '#c9a227', 0.45, 0.3), ('M_Gold', '#d4af37', 0.3, 1.0),
+                       ('M_Plate', '#f5f5f2', 0.15, 0), ('M_Red', '#a3162a', 0.8, 0), ('M_Greenery', '#2f5a2e', 0.8, 0),
+                       ('M_Candle', '#f3ecdc', 0.6, 0), ('M_GlassWare', '#ffffff', 0.05, 0), ('M_Card', '#fbfaf6', 0.7, 0),
+                       ('M_Fairy', '#ffd9a0', 0.4, 0), ('M_Ginger', '#a5642f', 0.7, 0)):
+    mat(n_, c_, r_, m_)
 
 # ----------------------------------------------------------------- collections
 COLS = {}
@@ -622,7 +630,7 @@ def pendant(name, x, y, zb, r):
 # (no pendants - all lighting is recessed downlights)
 
 # ----------------------------------------------------------------- furniture (procedural, contemporary)
-def sofa(name, cx, cy, rot, L=2.2, Dp=0.95):
+def sofa(name, cx, cy, rot, L=2.2, Dp=0.95, n=3, cm=('M_Boucle', 'M_ChairFab')):
     obs = []
     x0, x1 = cx - L / 2, cx + L / 2; y0, y1 = cy - Dp / 2, cy + Dp / 2  # back at y1 before rotation
     for i, lx in enumerate((x0 + 0.06, x1 - 0.06)):
@@ -633,7 +641,7 @@ def sofa(name, cx, cy, rot, L=2.2, Dp=0.95):
     obs.append(add_bevel(box(f'{name}_armL', x0, x0 + arm, y0, y1, 0.40, 0.62, 'M_Sofa', 'NOLM'), 0.07, 5))
     obs.append(add_bevel(box(f'{name}_armR', x1 - arm, x1, y0, y1, 0.40, 0.62, 'M_Sofa', 'NOLM'), 0.07, 5))
     obs.append(add_bevel(box(f'{name}_back', x0 + arm, x1 - arm, y1 - 0.2, y1, 0.40, 0.66, 'M_Sofa', 'NOLM'), 0.06, 4))
-    n = 3; w = (L - 2 * arm) / n
+    w = (L - 2 * arm) / n
     for i in range(n):
         a = x0 + arm + i * w
         obs.append(add_bevel(box(f'{name}_seat{i}', a + 0.004, a + w - 0.004, y0 + 0.02, y1 - 0.2, 0.40, 0.52, 'M_Sofa', 'NOLM'), 0.05, 5))
@@ -644,7 +652,7 @@ def sofa(name, cx, cy, rot, L=2.2, Dp=0.95):
         obs.append(o)
     # two scatter cushions
     for j, (a, tilt) in enumerate(((x0 + arm + 0.05, 12), (x1 - arm - 0.5, -10))):
-        o = add_bevel(box(f'{name}_cush{j}', a, a + 0.45, y1 - 0.48, y1 - 0.36, 0.52, 0.94, 'M_Boucle' if j == 0 else 'M_ChairFab', 'NOLM'), 0.05, 5)
+        o = add_bevel(box(f'{name}_cush{j}', a, a + 0.45, y1 - 0.48, y1 - 0.36, 0.52, 0.94, cm[j], 'NOLM'), 0.05, 5)
         piv = Vector((a + 0.22, y1 - 0.42, 0.52))
         o.matrix_world = Matrix.Translation(piv) @ Matrix.Rotation(math.radians(tilt), 4, 'Z') @ Matrix.Rotation(math.radians(-12), 4, 'X') @ Matrix.Translation(-piv) @ o.matrix_world
         obs.append(o)
@@ -770,11 +778,43 @@ def lsofa(name, x0, x1, y0, yr, dp=0.95):
         o = add_bevel(box(f'{name}_cush{j}', cx - 0.22, cx + 0.22, y0 + bk + 0.18, y0 + bk + 0.3, 0.52, 0.94, m, 'NOLM'), 0.05, 5)
         tilt(o, Vector((cx, y0 + bk + 0.24, 0.52)), 'X', 12); tilt(o, Vector((cx, y0 + bk + 0.24, 0.52)), 'Z', rz)
     return sx
+def lsofa_e(name, x0, x1, y0, yr, dp=0.95, cm=('M_Boucle', 'M_ChairFab')):
+    # main run x0..x1 facing north (back along y0) with 4 seats; short L return at the EAST (stairs) end running north
+    # to yr, facing west
+    xr = x1 - dp; yf = y0 + dp; bk = 0.2; arm = 0.2
+    for (lx, ly) in ((x0 + 0.06, y0 + 0.06), (x0 + 0.06, yf - 0.06), (x1 - 0.06, y0 + 0.06), (x1 - 0.06, yr - 0.06), (xr + 0.06, yr - 0.06), (xr + 0.06, yf - 0.06), ((x0 + x1) / 2, y0 + 0.06)):
+        cyl(f'{name}_leg{int(lx*100)}{int(ly*100)}', lx, ly, 0, 0.12, 0.018, 'M_Oak', 'NOLM', seg=12)
+    add_bevel(box(f'{name}_base1', x0, x1, y0, yf, 0.12, 0.40, 'M_Sofa', 'NOLM'), 0.03, 3)
+    add_bevel(box(f'{name}_base2', xr + 0.003, x1 - 0.003, yf, yr, 0.12, 0.40, 'M_Sofa', 'NOLM'), 0.03, 3)   # parts butt, never overlap
+    add_bevel(box(f'{name}_backS', x0, x1, y0, y0 + bk, 0.40, 0.66, 'M_Sofa', 'NOLM'), 0.06, 4)
+    add_bevel(box(f'{name}_backE', x1 - bk, x1 - 0.003, y0 + bk, yr, 0.40, 0.66, 'M_Sofa', 'NOLM'), 0.06, 4)
+    add_bevel(box(f'{name}_armW', x0 + 0.003, x0 + arm, y0 + bk, yf, 0.40, 0.62, 'M_Sofa', 'NOLM'), 0.07, 5)
+    add_bevel(box(f'{name}_armN', xr + 0.003, x1 - bk, yr - arm, yr - 0.003, 0.40, 0.62, 'M_Sofa', 'NOLM'), 0.07, 5)
+    # four seats along the main run: three plus the corner seat
+    sx = [x0 + arm + (xr - x0 - arm) * k / 3 for k in (0, 1, 2, 3)] + [x1 - bk]
+    for i in range(4):
+        add_bevel(box(f'{name}_seat{i}', sx[i] + 0.004, sx[i + 1] - 0.004, y0 + bk, yf - 0.02, 0.40, 0.52, 'M_Sofa', 'NOLM'), 0.05, 5)
+        o = add_bevel(box(f'{name}_bkS{i}', sx[i] + 0.006, sx[i + 1] - 0.006, y0 + bk, y0 + bk + 0.18, 0.52, 0.86, 'M_Sofa', 'NOLM'), 0.07, 5)
+        tilt(o, Vector((0, y0 + bk, 0.52)), 'X', 10)
+    add_bevel(box(f'{name}_seatR', xr + 0.02, x1 - bk, yf + 0.004, yr - arm, 0.40, 0.52, 'M_Sofa', 'NOLM'), 0.05, 5)
+    ya = y0 + bk + 0.18
+    for i, (a, b) in enumerate(((ya, ya + (yr - arm - ya) / 2), (ya + (yr - arm - ya) / 2, yr - arm))):
+        o = add_bevel(box(f'{name}_bkE{i}', x1 - bk - 0.18, x1 - bk, a + 0.006, b - 0.006, 0.52, 0.86, 'M_Sofa', 'NOLM'), 0.07, 5)
+        tilt(o, Vector((x1 - bk, 0, 0.52)), 'Y', 10)
+    # scatter cushions at the west end and in the corner
+    for j, (cx, rz) in enumerate(((x0 + arm + 0.28, 8), (x1 - bk - 0.3, -6))):
+        o = add_bevel(box(f'{name}_cush{j}', cx - 0.22, cx + 0.22, y0 + bk + 0.18, y0 + bk + 0.3, 0.52, 0.94, cm[j], 'NOLM'), 0.05, 5)
+        tilt(o, Vector((cx, y0 + bk + 0.24, 0.52)), 'X', 12); tilt(o, Vector((cx, y0 + bk + 0.24, 0.52)), 'Z', rz)
+    return sx
 STAIR_W = 7.22 - 0.09                      # west face of the stair's dwarf wall
-SOFA_E = STAIR_W - 0.90                    # 0.9 m walkway to the stair
-sofa('FURN_sofaR', SOFA_E - 0.475, 6.94, -90)          # side sofa by the stairs, faces west
-LX1 = SOFA_E - 0.95 - 0.50                              # main run ends 0.5 m short of the side sofa
-SEATS = lsofa('FURN_lsofa', LX1 - 3.0, LX1, 4.95, 6.80)
+# Lounge (owner's choice): an L-sofa facing the TV, 3.0 m with a 1.75 m return on the stairs end, and a 1.8 m loveseat
+# on the deck side facing the stairs; no coffee table. Everyday it sits well back (owner: another 30 cm), eyes about
+# 3.4 m from the 80" screen; at Christmas the whole lounge slides 0.85 m towards the TV to clear the 4.3 m table.
+LDY = 0.0 if XMAS else -0.85
+LB = 6.0 + LDY                             # back of the L-sofa's main run
+XCUSH = ('M_Red', 'M_GoldSatin')           # Christmas cushions
+SEATS = lsofa_e('FURN_lsofa', 2.6, 5.6, LB, LB + 1.75, cm=XCUSH if XMAS else ('M_Boucle', 'M_ChairFab'))
+sofa('FURN_love', 2.075, 7.85 + LDY, 90, L=1.8, n=2, cm=('M_Cloth', 'M_Red') if XMAS else ('M_Boucle', 'M_ChairFab'))
 
 # ---- people (simple figures, sitting on the sofa facing the TV)
 def skin_figure(name, joints, edges, radii, m):
@@ -837,18 +877,21 @@ def baby(name, x, y, zs, rot=0):
         obs.append(blob(f'PPL_{name}_hand{sx_}', (0.08 * sx_, 0.155, 0.135), 0.024, 'M_Skin'))
         obs.append(blob(f'PPL_{name}_foot{sx_}', (0.065 * sx_, 0.32, 0.07), 0.036, 'M_Baby', (0.85, 1.4, 0.9)))
     place(obs, x, y, zs, rot)
-SEAT_Z = 0.52; PY = 4.95 + 0.2 + 0.25      # just in front of the back cushions
-adult('man', (SEATS[1] + SEATS[2]) / 2, PY, SEAT_Z, 1.80, 'M_HairRed', 'M_ManTop', 'M_ManPants', 'M_Shoe', rot=4)
-baby('baby', (SEATS[2] + SEATS[3]) / 2, PY + 0.02, SEAT_Z)
-adult('woman', (SEATS[3] + SEATS[4]) / 2, PY, SEAT_Z, 1.70, 'M_HairBrown', 'M_WomanTop', 'M_WomanPants', 'M_Shoe', long_hair=True, rot=-4)
-box('FURN_rug', LX1 - 3.0 + 0.67, SOFA_E - 0.95 + 0.27, 5.55, 8.45, 0.0, 0.012, 'M_Rug', 'LM_MISC', skip=('nz',), bevel=0.004, seg=1)
+SEAT_Z = 0.52; PY = LB + 0.2 + 0.25       # just in front of the back cushions
+if not XMAS:                               # (no people in the Christmas version)
+    adult('man', (SEATS[0] + SEATS[1]) / 2, PY, SEAT_Z, 1.80, 'M_HairRed', 'M_ManTop', 'M_ManPants', 'M_Shoe', rot=4)
+    baby('baby', (SEATS[1] + SEATS[2]) / 2, PY + 0.02, SEAT_Z)
+    adult('woman', (SEATS[2] + SEATS[3]) / 2, PY, SEAT_Z, 1.70, 'M_HairBrown', 'M_WomanTop', 'M_WomanPants', 'M_Shoe', long_hair=True, rot=-4)
+box('FURN_rug', 2.3, 5.3, LB + 0.6, LB + 2.3, 0.0, 0.012, 'M_Rug', 'LM_MISC', skip=('nz',), bevel=0.004, seg=1)
 # TV + console
-box('FURN_tv', 3.37, 4.82, D - 0.04, D - 0.005, 1.02, 1.84, 'M_Screen', 'NOLM', bevel=0.003, seg=1)
-box('FURN_console', 3.24, 4.94, D - 0.45, D - 0.01, 0.14, 0.55, 'M_Oak', 'LM_MISC', bevel=0.004, seg=1)
+TVX, TVW, TVH, TVZ = 4.1, 1.771, 0.996, 0.90       # 80" (16:9), 900 off the floor
+box('FURN_tv', TVX - TVW / 2, TVX + TVW / 2, D - 0.04, D - 0.005, TVZ, TVZ + TVH, 'M_Screen', 'NOLM', bevel=0.003, seg=1)
+CW = 2.0                                           # TV unit, widened for the 80" TV
+box('FURN_console', TVX - CW / 2, TVX + CW / 2, D - 0.45, D - 0.01, 0.14, 0.55, 'M_Oak', 'LM_MISC', bevel=0.004, seg=1)
 for i in range(4):
-    x = 3.24 + 0.012 + i * (1.7 - 0.024) / 4
-    box(f'FURN_console_door{i}', x + 0.002, x + (1.7 - 0.024) / 4 - 0.002, D - 0.455, D - 0.45, 0.17, 0.53, 'M_Oak', 'LM_MISC')
-for (x, y) in ((3.30, D - 0.41), (4.88, D - 0.41), (3.30, D - 0.05), (4.88, D - 0.05)):
+    x = TVX - CW / 2 + 0.012 + i * (CW - 0.024) / 4
+    box(f'FURN_console_door{i}', x + 0.002, x + (CW - 0.024) / 4 - 0.002, D - 0.455, D - 0.45, 0.17, 0.53, 'M_Oak', 'LM_MISC')
+for (x, y) in ((TVX - CW / 2 + 0.06, D - 0.41), (TVX + CW / 2 - 0.06, D - 0.41), (TVX - CW / 2 + 0.06, D - 0.05), (TVX + CW / 2 - 0.06, D - 0.05)):
     cyl(f'FURN_console_leg{x}{y}', x, y, 0, 0.14, 0.012, 'M_BlackMetal', 'NOLM', seg=10)
 # dining table (white stone top, dark oak pedestal) + 8 chairs
 DTX, DTY = 1.47, 2.12
@@ -862,11 +905,12 @@ for sx_ in (-1, 1):
     for sy_ in (-1, 1):
         lx = DTX + sx_ * (DTW / 2 - ap - 0.0425); ly = DTY + sy_ * (DTL / 2 - ap - 0.0425)
         add_bevel(box(f'FURN_dtable_leg{sx_}{sy_}', lx - 0.0425, lx + 0.0425, ly - 0.0425, ly + 0.0425, 0.0, 0.725, 'M_TableWood', 'LM_MISC', skip=('nz', 'pz')), 0.004, 1)
-for i, yy in enumerate((DTY - 0.72, DTY, DTY + 0.72)):
-    dining_chair(f'FURN_dchW{i}', DTX - 0.70, yy, 90)
-    dining_chair(f'FURN_dchE{i}', DTX + 0.70, yy, -90)
-dining_chair('FURN_dchS', DTX, DTY - 1.45, 180)
-dining_chair('FURN_dchN', DTX, DTY + 1.45, 0)
+if not XMAS:
+    for i, yy in enumerate((DTY - 0.72, DTY, DTY + 0.72)):
+        dining_chair(f'FURN_dchW{i}', DTX - 0.70, yy, 90)
+        dining_chair(f'FURN_dchE{i}', DTX + 0.70, yy, -90)
+    dining_chair('FURN_dchS', DTX, DTY - 1.45, 180)
+    dining_chair('FURN_dchN', DTX, DTY + 1.45, 0)
 # 4 backless timber stools on the north (seating) side of the island
 for i, x in enumerate((3.95, 4.57, 5.19, 5.81)):
     bar_stool(f'FURN_stool{i}', x, 2.66, 0)
@@ -898,7 +942,7 @@ def place_ph(asset, name, x, y, z=0.0, rot=0.0, scale=1.0, fit=None):
                 if ms.material and not ms.material.name.startswith('PH_'): ms.material.name = 'PH_' + ms.material.name
     return new
 
-place_ph('ceramic_vase_01', 'vaseDT', DTX + 0.05, DTY + 0.55, 0.75, 0, fit=(2, 0.30))
+if not XMAS: place_ph('ceramic_vase_01', 'vaseDT', DTX + 0.05, DTY + 0.55, 0.75, 0, fit=(2, 0.30))
 # (no vases on the TV unit and no side table by the sofa: removed at the owner's request)
 place_ph('hanging_picture_frame_01', 'art1', 0.62, 5.2, 1.45, -90, fit=(2, 0.9)) if False else None
 
@@ -932,6 +976,220 @@ fence_y('EXT_fence_w', -1.51, 13.3, -15.5)
 box('EXT_house_n', XF + TI, 16, D, D + T, 0, H, 'M_Brick', 'NOLM')
 box('EXT_house_s', XK + TI, 16, -T, 0, 0, H, 'M_Brick', 'NOLM')
 
+# ----------------------------------------------------------------- Christmas (xmas=1): lunch for 14, decorations (no tree: that's in another room)
+# White, gold and red with a little green. A second 2.0 m table at the north end makes the table 4.3 m: white cloth,
+# gold runner, 14 matching chairs (6 a side + the ends), place settings with crackers, a garland centrepiece with gold
+# candlesticks, gold stars hanging over the table; garlands with fairy lights on the stair balustrade and the
+# overheads, stockings on the stair; baubles and gingerbread on the island; poinsettias by the TV unit and candles on it;
+# Christmas cards over the dining window; a wreath on the deck doors; fairy lights along the deck's louvre roof.
+def lsphere(name, c, r, m, group='NOLM', u=10, v=6):
+    """Low-poly sphere for the many small Christmas bits (keeps the scene light)."""
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=r)
+    bmesh.ops.translate(bm, verts=bm.verts, vec=c)
+    return mesh_from_bm(name, bm, m, group, True)
+if XMAS:
+    import random
+    rnd = random.Random(25)
+    TY1 = DTY + DTL / 2 + 2.0                                   # the extension's north end (5.27)
+    TN = DTY - DTL / 2                                          # south end (0.97)
+    add_bevel(box('FURN_dtable_top2', DTX - DTW / 2, DTX + DTW / 2, TY1 - 2.0, TY1, 0.725, 0.765, 'M_TableWood', 'LM_MISC'), 0.004, 2)
+    for sx_ in (-1, 1):
+        for ly in (TY1 - 2.0 + ap + 0.0425 + 0.05, TY1 - ap - 0.0425):
+            lx = DTX + sx_ * (DTW / 2 - ap - 0.0425)
+            box(f'FURN_dtable2_leg{sx_}{int(ly * 100)}', lx - 0.0425, lx + 0.0425, ly - 0.0425, ly + 0.0425, 0.0, 0.725, 'M_TableWood', 'LM_MISC', skip=('nz', 'pz'))
+    CZ_ = 0.769                                                  # top of the cloth
+    add_bevel(box('FURN_xcloth', DTX - DTW / 2 - 0.012, DTX + DTW / 2 + 0.012, TN - 0.012, TY1 + 0.012, 0.47, CZ_, 'M_Cloth', 'NOLM', skip=('nz',)), 0.008, 2)
+    box('FURN_xrunner', DTX - 0.15, DTX + 0.15, TN - 0.015, TY1 + 0.015, CZ_, CZ_ + 0.003, 'M_GoldSatin', 'NOLM', skip=('nz',))
+    for k, y in enumerate((TN - 0.016, TY1 + 0.013)):          # runner ends hanging over the cloth
+        box(f'FURN_xrunner_end{k}', DTX - 0.15, DTX + 0.15, y, y + 0.003, 0.50, CZ_ + 0.003, 'M_GoldSatin', 'NOLM')
+    # 14 matching chairs
+    SY = [TN + 0.36 + i * 0.718 for i in range(6)]
+    for i, yy in enumerate(SY):
+        dining_chair(f'FURN_dchW{i}', DTX - 0.70, yy, 90)
+        dining_chair(f'FURN_dchE{i}', DTX + 0.70, yy, -90)
+    dining_chair('FURN_dchS', DTX, TN - 0.30, 180)
+    dining_chair('FURN_dchN', DTX, TY1 + 0.30, 0)
+    # place settings: (plate centre, facing direction u, left v)
+    seats = [((DTX - DTW / 2 + 0.16, y), (1, 0)) for y in SY] + [((DTX + DTW / 2 - 0.16, y), (-1, 0)) for y in SY] + [((DTX, TN + 0.17), (0, 1)), ((DTX, TY1 - 0.17), (0, -1))]
+    Z0 = CZ_ + 0.003
+    def L(c, u, a, b):                                         # local (a along u, b to the diner's left) -> world xy
+        v = (-u[1], u[0]); return (c[0] + a * u[0] + b * v[0], c[1] + a * u[1] + b * v[1])
+    for k, (c, u) in enumerate(seats):
+        ang = math.degrees(math.atan2(u[1], u[0]))
+        cyl(f'XM_charger{k}', c[0], c[1], Z0, Z0 + 0.006, 0.15, 'M_Gold', seg=40)
+        add_bevel(cyl(f'XM_plate{k}', c[0], c[1], Z0 + 0.006, Z0 + 0.02, 0.132, 'M_Plate', seg=40), 0.004, 2)
+        nap = box(f'XM_napkin{k}', -0.05, 0.05, -0.09, 0.09, 0, 0.012, 'M_Red', 'NOLM')     # folded red napkin on the plate
+        nap.matrix_world = Matrix.Translation((c[0], c[1], Z0 + 0.02)) @ Matrix.Rotation(math.radians(ang), 4, 'Z')
+        cr = []                                                  # cracker on the napkin: red body, gold bands, pinched ends
+        cr.append(cyl(f'XM_cr{k}_body', 0, 0, -0.07, 0.07, 0.022, 'M_Red', axis='Y', seg=16))
+        for e in (-1, 1):
+            cr.append(cyl(f'XM_cr{k}_band{e}', 0, e * 0.07, -0.006, 0.006, 0.024, 'M_Gold', axis='Y', seg=16))
+            cr.append(cyl(f'XM_cr{k}_end{e}', 0, e * 0.105, -0.03, 0.03, 0.017, 'M_Red', axis='Y', seg=16))
+        for o in cr: o.matrix_world = Matrix.Translation((*L(c, u, 0.02, 0.0), Z0 + 0.032 + 0.022)) @ Matrix.Rotation(math.radians(ang), 4, 'Z') @ o.matrix_world
+        sp = L(c, u, -0.03, 0.05)                               # a sprig of green with red berries on the napkin
+        o = lsphere(f'XM_sprig{k}', (0, 0, 0), 0.03, 'M_Greenery'); o.matrix_world = Matrix.Translation((sp[0], sp[1], Z0 + 0.04)) @ Matrix.Rotation(math.radians(ang + 30), 4, 'Z') @ Matrix.Diagonal((1.6, 0.6, 0.35, 1))
+        for bb in range(3):
+            q = L(c, u, -0.03 + 0.012 * bb, 0.075 - 0.01 * bb); lsphere(f'XM_berry{k}{bb}', (q[0], q[1], Z0 + 0.05), 0.008, 'M_Red')
+        for nm, b_, w_ in (('fork', 0.18, 0.012), ('knife', -0.18, 0.010), ('spoon', -0.21, 0.014)):   # gold cutlery
+            o = box(f'XM_{nm}{k}', -0.095, 0.095, -w_, w_, 0, 0.004, 'M_Gold', 'NOLM')
+            q = L(c, u, 0.0, b_); o.matrix_world = Matrix.Translation((q[0], q[1], Z0)) @ Matrix.Rotation(math.radians(ang), 4, 'Z')
+        for nm, a_, b_, tall in (('wine', 0.19, -0.13, True), ('water', 0.20, -0.03, False)):            # glasses
+            q = L(c, u, a_, b_)
+            if tall:
+                cyl(f'XM_g{nm}{k}_foot', q[0], q[1], Z0, Z0 + 0.004, 0.032, 'M_GlassWare', seg=20)
+                cyl(f'XM_g{nm}{k}_stem', q[0], q[1], Z0 + 0.004, Z0 + 0.10, 0.004, 'M_GlassWare', seg=10)
+                cyl(f'XM_g{nm}{k}_bowl', q[0], q[1], Z0 + 0.10, Z0 + 0.20, 0.038, 'M_GlassWare', seg=20)
+            else:
+                cyl(f'XM_g{nm}{k}', q[0], q[1], Z0, Z0 + 0.11, 0.034, 'M_GlassWare', seg=20)
+        q = L(c, u, 0.17, 0.10); o = box(f'XM_card{k}', -0.004, 0.004, -0.045, 0.045, 0, 0.05, 'M_Card', 'NOLM')   # name card
+        o.matrix_world = Matrix.Translation((q[0], q[1], Z0)) @ Matrix.Rotation(math.radians(ang), 4, 'Z')
+    # centrepiece down the runner: greenery garland, red berries, red and gold baubles, gold candlesticks with white tapers
+    y = TN + 0.40
+    while y < TY1 - 0.40:
+        off = 0.035 * math.sin(y * 9.0)
+        o = lsphere(f'XM_garl{int(y * 1000)}', (0, 0, 0), 0.055, 'M_Greenery')
+        o.matrix_world = Matrix.Translation((DTX + off, y, Z0 + 0.03)) @ Matrix.Rotation(rnd.uniform(0, 6.28), 4, 'Z') @ Matrix.Diagonal((1.35, 0.85, 0.55, 1))
+        if rnd.random() < 0.35:
+            lsphere(f'XM_garb{int(y * 1000)}', (DTX - off * 0.6 + rnd.uniform(-0.03, 0.03), y + 0.02, Z0 + 0.065), 0.011, 'M_Red')
+        y += 0.06
+    for k, y in enumerate([TN + 0.55 + i * 0.31 for i in range(11)]):
+        lsphere(f'XM_baub{k}', (DTX + (0.045 if k % 2 else -0.045), y, Z0 + 0.06), 0.032, 'M_Gold' if k % 3 else 'M_Red')
+    for k, y in enumerate([TN + 0.72 + i * 0.6 for i in range(6)]):
+        h_ = 0.22 if k % 2 else 0.30
+        cyl(f'XM_cs{k}_base', DTX, y, Z0, Z0 + 0.02, 0.045, 'M_Gold', seg=24)
+        cyl(f'XM_cs{k}_stem', DTX, y, Z0 + 0.02, Z0 + h_, 0.012, 'M_Gold', seg=12)
+        cyl(f'XM_cs{k}_cup', DTX, y, Z0 + h_, Z0 + h_ + 0.03, 0.022, 'M_Gold', seg=16)
+        cyl(f'XM_cs{k}_taper', DTX, y, Z0 + h_ + 0.03, Z0 + h_ + 0.27, 0.011, 'M_Candle', seg=12)
+    # gold stars hanging over the table on fine threads
+    def star(name, x, y, z, R, rot):
+        pts = [(R * (1 if i % 2 == 0 else 0.45) * math.sin(math.pi * i / 5), R * (1 if i % 2 == 0 else 0.45) * math.cos(math.pi * i / 5)) for i in range(10)]
+        bm = bmesh.new()
+        f0 = [bm.verts.new((px, -0.01, pz)) for px, pz in pts]; f1 = [bm.verts.new((px, 0.01, pz)) for px, pz in pts]
+        bm.faces.new(f0); bm.faces.new(list(reversed(f1)))
+        for i in range(10): bm.faces.new([f0[i], f1[i], f1[(i + 1) % 10], f0[(i + 1) % 10]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        o = mesh_from_bm(name, bm, 'M_Gold', 'NOLM')
+        o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, 'Z')
+        cyl(name + '_thread', x, y, z + R, H, 0.0015, 'M_Card', seg=6)
+    for k, (x, y, z, R) in enumerate(((1.40, 1.55, 2.30, 0.16), (1.60, 2.05, 2.05, 0.22), (1.35, 2.55, 2.45, 0.14), (1.55, 3.05, 2.15, 0.24),
+                                      (1.42, 3.55, 2.40, 0.15), (1.62, 4.05, 2.10, 0.20), (1.38, 4.55, 2.35, 0.17), (1.50, 2.80, 2.55, 0.12), (1.52, 4.85, 2.20, 0.14))):
+        star(f'XM_star{k}', x, y, z, R * 0.75, rnd.uniform(0, 180))
+    # garlands with fairy lights: a draped chain of greenery with warm bulbs and red bows at the ties
+    def garland(name, p0, p1, n_swags, sag, r=0.045, bulbs=True, bows=True, wire=False, step=0.05):
+        p0, p1 = Vector(p0), Vector(p1); L_ = (p1 - p0).length; N = max(8, int(L_ / step))
+        for i in range(N + 1):
+            t = i / N; ts = (t * n_swags) % 1.0
+            p = p0.lerp(p1, t) - Vector((0, 0, sag * math.sin(math.pi * ts)))
+            if wire:                                             # just a string of bulbs
+                lsphere(f'{name}_b{i}', p, 0.011, 'M_Fairy', u=6, v=4); continue
+            o = lsphere(f'{name}_{i}', (0, 0, 0), r, 'M_Greenery', u=8, v=5)
+            o.matrix_world = Matrix.Translation(p) @ Matrix.Rotation(rnd.uniform(0, 6.28), 4, 'Z') @ Matrix.Diagonal((1.25, 1.0, 0.8, 1))
+            if bulbs and i % 2 == 0:
+                q = p + Vector((rnd.uniform(-0.03, 0.03), rnd.uniform(-0.03, 0.03), rnd.uniform(-0.02, 0.03)))
+                lsphere(f'{name}_b{i}', q, 0.009, 'M_Fairy', u=6, v=4)
+        if bows:
+            for k in range(n_swags + 1):
+                p = p0.lerp(p1, k / n_swags)
+                for s_ in (-1, 1):
+                    o = lsphere(f'{name}_bow{k}{s_}', (0, 0, 0), 0.04, 'M_Red')
+                    d = (p1 - p0).normalized()
+                    o.matrix_world = Matrix.Translation(p + d * s_ * 0.04 + Vector((0, 0, 0.02))) @ Matrix.Diagonal((0.9, 0.9, 0.5, 1))
+    # stair balustrade: along the handrail from the newel up to where it meets the ceiling, on the room side
+    def hr(y): return Vector((SW0 - 0.04, y, znose(y) + HR - 0.03))
+    garland('XM_gstair', hr(WY - 0.02), hr(6.30), 4, 0.14)
+    for k, y in enumerate((WY - 0.15, WY - 0.50, WY - 0.85)):          # stockings hung from the handrail
+        zt = znose(y) + HR - 0.10; x0_ = SW0 - 0.075
+        prof = [(y - 0.06, zt), (y + 0.06, zt), (y + 0.06, zt - 0.30), (y + 0.02, zt - 0.40), (y - 0.14, zt - 0.40), (y - 0.16, zt - 0.34), (y - 0.06, zt - 0.30)]
+        bm = bmesh.new()
+        f0 = [bm.verts.new((x0_ - 0.03, py, pz)) for py, pz in prof]; f1 = [bm.verts.new((x0_ + 0.03, py, pz)) for py, pz in prof]
+        bm.faces.new(f0); bm.faces.new(list(reversed(f1)))
+        for i in range(len(prof)): bm.faces.new([f0[i], f1[i], f1[(i + 1) % len(prof)], f0[(i + 1) % len(prof)]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        add_bevel(mesh_from_bm(f'XM_stocking{k}', bm, 'M_Red', 'NOLM', True), 0.015, 2)
+        add_bevel(box(f'XM_stockcuff{k}', x0_ - 0.035, x0_ + 0.035, y - 0.07, y + 0.07, zt - 0.08, zt + 0.01, 'M_Cloth', 'NOLM'), 0.015, 2)
+        cyl(f'XM_stockloop{k}', x0_, y, zt + 0.01, znose(y) + HR - 0.04, 0.004, 'M_Gold', seg=6)
+    # kitchen: garlands along the tops of the overhead cupboards (south and east walls)
+    garland('XM_gsov', (SO0 + 0.02, OD + FT + 0.04, CABH + 0.02), (SO1 - 0.02, OD + FT + 0.04, CABH + 0.02), 3, 0.10)
+    garland('XM_gov', (OX - FT - 0.04, 0.05, CABH + 0.02), (OX - FT - 0.04, FY0 - 0.05, CABH + 0.02), 4, 0.10)
+    # island: a white bowl of baubles and a cake stand of gingerbread stars
+    cyl('XM_bowl', 4.35, 2.00, TOP, TOP + 0.09, 0.17, 'M_Plate', seg=40)
+    for k, (dx, dy, dz, m_) in enumerate(((0, 0, 0.12, 'M_Red'), (0.07, 0.05, 0.11, 'M_Gold'), (-0.07, 0.04, 0.11, 'M_Plate'), (0.05, -0.07, 0.11, 'M_Gold'),
+                                         (-0.06, -0.06, 0.11, 'M_Red'), (0.0, 0.08, 0.15, 'M_Gold'), (0.02, -0.01, 0.17, 'M_Red'))):
+        lsphere(f'XM_ibaub{k}', (4.35 + dx, 2.00 + dy, TOP + dz), 0.042, m_)
+    cyl('XM_stand_foot', 5.45, 1.95, TOP, TOP + 0.01, 0.07, 'M_Plate', seg=32)
+    cyl('XM_stand_stem', 5.45, 1.95, TOP + 0.01, TOP + 0.08, 0.02, 'M_Plate', seg=16)
+    cyl('XM_stand_top', 5.45, 1.95, TOP + 0.08, TOP + 0.095, 0.16, 'M_Plate', seg=40)
+    for k in range(6):
+        a_ = k * 60 + rnd.uniform(-10, 10); rr = 0.08 if k else 0.0
+        px, py = 5.45 + rr * math.cos(math.radians(a_)), 1.95 + rr * math.sin(math.radians(a_))
+        pts = [(0.04 * (1 if i % 2 == 0 else 0.5) * math.sin(math.pi * i / 5), 0.04 * (1 if i % 2 == 0 else 0.5) * math.cos(math.pi * i / 5)) for i in range(10)]
+        bm = bmesh.new()
+        f0 = [bm.verts.new((px + qx, py + qy, TOP + 0.095)) for qx, qy in pts]; f1 = [bm.verts.new((px + qx, py + qy, TOP + 0.108)) for qx, qy in pts]
+        bm.faces.new(f0); bm.faces.new(list(reversed(f1)))
+        for i in range(10): bm.faces.new([f0[i], f1[i], f1[(i + 1) % 10], f0[(i + 1) % 10]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh_from_bm(f'XM_ginger{k}', bm, 'M_Ginger', 'NOLM')
+    # sofa: a red knit throw over the west arm of the L-sofa
+    tx0 = 2.6
+    prof = [(tx0 + 0.32, 0.50), (tx0 + 0.32, 0.53), (tx0 + 0.22, 0.65), (tx0 - 0.005, 0.65), (tx0 - 0.035, 0.30), (tx0 - 0.005, 0.30), (tx0 + 0.02, 0.62), (tx0 + 0.20, 0.62)]
+    bm = bmesh.new()
+    f0 = [bm.verts.new((px, LB + 0.35, pz)) for px, pz in prof]; f1 = [bm.verts.new((px, LB + 0.85, pz)) for px, pz in prof]
+    bm.faces.new(f0); bm.faces.new(list(reversed(f1)))
+    for i in range(len(prof)): bm.faces.new([f0[i], f1[i], f1[(i + 1) % len(prof)], f0[(i + 1) % len(prof)]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh_from_bm('XM_throw', bm, 'M_Red', 'NOLM')
+    o = add_bevel(box('XM_cushW', 3.55 - 0.21, 3.55 + 0.21, LB + 0.38, LB + 0.49, 0.52, 0.92, 'M_Cloth', 'NOLM'), 0.05, 5)   # one more cushion
+    tilt(o, Vector((3.55, LB + 0.43, 0.52)), 'X', 12)
+    # TV unit: poinsettias in gold pots on the floor either side, three white pillar candles on a gold tray
+    def poinsettia(name, x, y):
+        cyl(f'{name}_pot', x, y, 0, 0.30, 0.17, 'M_Gold', seg=32)
+        cyl(f'{name}_soil', x, y, 0.29, 0.305, 0.155, 'M_Kick', seg=24)
+        # three tiers: green leaves below, then two rings of red bracts tilting up, a bushy dome about 0.65 m tall
+        for k, (n_, z_, r_, sz, up, m_) in enumerate(((8, 0.40, 0.13, 0.13, 10, 'M_Greenery'), (7, 0.50, 0.10, 0.12, 25, 'M_Red'),
+                                                      (6, 0.57, 0.06, 0.10, 45, 'M_Red'), (5, 0.62, 0.02, 0.07, 65, 'M_Red'))):
+            for i in range(n_):
+                a_ = i * 360 / n_ + k * 23
+                o = lsphere(f'{name}_l{k}{i}', (0, 0, 0), sz, m_, u=12, v=6)
+                o.matrix_world = (Matrix.Translation((x, y, z_)) @ Matrix.Rotation(math.radians(a_), 4, 'Z') @ Matrix.Translation((r_ + sz * 0.8, 0, 0))
+                                  @ Matrix.Rotation(math.radians(-up), 4, 'Y') @ Matrix.Diagonal((1.0, 0.45, 0.10, 1)))
+    poinsettia('XM_poinW', TVX - CW / 2 - 0.27, D - 0.30)
+    poinsettia('XM_poinE', TVX + CW / 2 + 0.27, D - 0.30)
+    box('XM_tray', TVX - CW / 2 + 0.10, TVX - CW / 2 + 0.50, D - 0.32, D - 0.12, 0.55, 0.56, 'M_Gold', 'NOLM')
+    for k, (dx, h_) in enumerate(((0.17, 0.18), (0.28, 0.24), (0.39, 0.13))):
+        cyl(f'XM_pillar{k}', TVX - CW / 2 + dx, D - 0.22, 0.56, 0.56 + h_, 0.045, 'M_Candle', seg=24)
+    # Christmas cards on a string above the dining window (south wall)
+    sx0, sx1, ztop = 0.45, 2.60, 2.47
+    def zs(x): return ztop - 0.13 * math.sin(math.pi * (x - sx0) / (sx1 - sx0))
+    N = 24
+    for i in range(N):
+        xa, xb = sx0 + (sx1 - sx0) * i / N, sx0 + (sx1 - sx0) * (i + 1) / N
+        o = box(f'XM_string{i}', 0, xb - xa, -0.001, 0.001, -0.001, 0.001, 'M_Gold', 'NOLM')
+        o.matrix_world = Matrix.Translation((xa, 0.03, zs(xa))) @ Matrix.Rotation(math.atan2(zs(xb) - zs(xa), xb - xa), 4, 'Y').inverted()
+    for k in range(11):
+        x = sx0 + 0.12 + k * (sx1 - sx0 - 0.24) / 10
+        m_ = ('M_Card', 'M_Red', 'M_Greenery', 'M_GoldSatin')[k % 4]
+        o = box(f'XM_ccard{k}', -0.05, 0.05, 0.0, 0.004, -0.14, 0.0, m_, 'NOLM')
+        o.matrix_world = Matrix.Translation((x, 0.04, zs(x) - 0.005)) @ Matrix.Rotation(math.radians(rnd.uniform(-6, 6)), 4, 'Y')
+    # wreath on the inside of the deck doors (stacker panel between the mullions at 5.83 and 6.83)
+    WX, WYc, WZ = -0.13, 6.33, 1.55
+    bm = bmesh.new(); ringv = []
+    for i in range(28):
+        a_ = 2 * math.pi * i / 28
+        ringv.append([bm.verts.new((WX + 0.05 * math.sin(2 * math.pi * j / 8), WYc + (0.21 + 0.05 * math.cos(2 * math.pi * j / 8)) * math.cos(a_), WZ + (0.21 + 0.05 * math.cos(2 * math.pi * j / 8)) * math.sin(a_))) for j in range(8)])
+    for i in range(28):
+        for j in range(8):
+            bm.faces.new([ringv[i][j], ringv[(i + 1) % 28][j], ringv[(i + 1) % 28][(j + 1) % 8], ringv[i][(j + 1) % 8]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh_from_bm('XM_wreath', bm, 'M_Greenery', 'NOLM', True)
+    for k in range(10):
+        a_ = 2 * math.pi * k / 10 + 0.3
+        lsphere(f'XM_wbaub{k}', (WX + 0.04, WYc + 0.22 * math.cos(a_), WZ + 0.22 * math.sin(a_)), 0.028, 'M_Gold' if k % 2 else 'M_Red')
+    for s_ in (-1, 1):
+        o = lsphere(f'XM_wbow{s_}', (0, 0, 0), 0.06, 'M_Red'); o.matrix_world = Matrix.Translation((WX + 0.05, WYc + s_ * 0.06, WZ - 0.22)) @ Matrix.Diagonal((0.5, 1.0, 0.6, 1))
+        box(f'XM_wtail{s_}', WX + 0.04, WX + 0.05, WYc + s_ * 0.03 - 0.02, WYc + s_ * 0.03 + 0.02, WZ - 0.42, WZ - 0.24, 'M_Red', 'NOLM')
+    # deck: fairy lights draped along the louvre roof's house-side beam
+    garland('XM_gdeck', (-T - 0.16, -T + 0.2, RZ - 0.21), (-T - 0.16, D + T - 0.2, RZ - 0.21), 9, 0.14, bows=False, wire=True, step=0.13)
+
 # ----------------------------------------------------------------- apply modifiers, tidy
 dg = bpy.context.evaluated_depsgraph_get()
 for ob in list(bpy.data.objects):
@@ -962,7 +1220,7 @@ def join(obs, name):
 def key_for(o):
     n = o.name
     if n.startswith('PROP_'): return None
-    for p in ('W_N_', 'W_S_', 'W_W_', 'W_EK_', 'W_E_', 'CEIL_', 'STAIR_', 'LIV_', 'FLOOR_', 'K_', 'LIGHT_', 'ROOF_', 'EXT_', 'FURN_', 'DCH_', 'PPL_'):
+    for p in ('W_N_', 'W_S_', 'W_W_', 'W_EK_', 'W_E_', 'CEIL_', 'STAIR_', 'LIV_', 'FLOOR_', 'K_', 'LIGHT_', 'ROOF_', 'EXT_', 'FURN_', 'DCH_', 'PPL_', 'XM_'):
         if n.startswith(p): return p
     return None
 groups = {}
@@ -1001,7 +1259,7 @@ def lightmap_uvs(gname):
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
-    bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=10.0 / LM_GROUPS[gname])
+    bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=12.0 / LM_GROUPS[gname])
     bpy.ops.object.mode_set(mode='OBJECT')
     for o in obs: o.data.uv_layers[0].active = True
     return obs
@@ -1033,21 +1291,29 @@ def setup_world():
         o.matrix_world = M
 
 def bake_group(gname, res, samples):
+    """Bake one lightmap group from a single temporary merged copy of its objects (same lightmap UVs): Blender fills each
+    baked object's margin on its own, so object-by-object margins paint over or wipe neighbouring islands (streaky seams)."""
     obs = [o for o in COLS[gname].objects if o.type == 'MESH']
     img = bpy.data.images.new(f'LM_{gname}', res, res, float_buffer=True, alpha=False)
     for o in obs:
-        o.data.uv_layers['lightmap'].active = True
         for ms in o.material_slots:
             m = ms.material; nt = m.node_tree
             n = nt.nodes.get('BAKE_IMG') or nt.nodes.new('ShaderNodeTexImage'); n.name = 'BAKE_IMG'
             n.image = img; nt.nodes.active = n; n.select = True
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in obs: o.select_set(True)
-    bpy.context.view_layer.objects.active = obs[0]
+    dups = []
+    for o in obs:
+        d = o.copy(); d.data = o.data.copy(); scene.collection.objects.link(d); dups.append(d)
+        o.hide_render = True
+    with bpy.context.temp_override(active_object=dups[0], selected_editable_objects=dups, object=dups[0]):
+        bpy.ops.object.join()
+    Bk = dups[0]; Bk.data.uv_layers['lightmap'].active = True
+    bpy.ops.object.select_all(action='DESELECT'); Bk.select_set(True); bpy.context.view_layer.objects.active = Bk
     scene.cycles.samples = samples
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=12, margin_type='EXTEND', use_clear=True)
-    img.filepath_raw = f'{ROOT}/out/lm_{gname}.exr'; img.file_format = 'OPEN_EXR'; img.save()
-    for o in obs: o.data.uv_layers[0].active = True
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=16, margin_type='EXTEND', use_clear=True)
+    os.makedirs(LMDIR, exist_ok=True)
+    img.filepath_raw = f'{LMDIR}/lm_{gname}.exr'; img.file_format = 'OPEN_EXR'; img.save()
+    me = Bk.data; bpy.data.objects.remove(Bk); bpy.data.meshes.remove(me)
+    for o in obs: o.hide_render = False
     print('baked', gname, flush=True)
 
 if BAKE:
